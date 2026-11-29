@@ -2743,6 +2743,7 @@ html.fs-lock .app-header {
 }
 
 .workspace.is-fullscreen .tool-notice {
+  flex: none; /* its normal-view basis (14rem) would be a height in this column, pushing the help out of sight */
   order: -1;
 }
 
@@ -2862,6 +2863,13 @@ html.fs-lock .app-header {
 @media (max-width: 640px) {
   .workspace.is-fullscreen .play-button {
     flex: 1 1 0;
+  }
+}
+
+/* On a portrait phone the map is width-limited: let it run edge to edge, as in the normal view. */
+@media (max-width: 640px) and (orientation: portrait) {
+  .workspace.is-fullscreen > .area-map {
+    margin-inline: calc(-1 * max(8px, env(safe-area-inset-left))) calc(-1 * max(8px, env(safe-area-inset-right)));
   }
 }
 
