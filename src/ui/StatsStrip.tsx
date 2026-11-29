@@ -46,14 +46,14 @@ export function StatsStrip() {
   const birthRate = ratePer(world.samples, current, 'births', minuteTicks, minuteTicks, sampleEvery)
   const deathRate = ratePer(world.samples, current, 'deaths', minuteTicks, minuteTicks, sampleEvery)
   const season = seasonSummary(tick, tuning)
-  const predators = predatorCounts(world.nodes, tuning)
+  const predators = predatorCounts(world.nodes, run)
   const predatorDelta = predatorChange(world.samples, current, minuteTicks)
-  const { maxCount } = tuning.predator
-  const prey = preyPressure(world.ecology, current.pop, predators.total, tick, tuning)
-  const preyOn = tuning.predator.ecology.enabled && tuning.predator.prey.enabled
+  const { maxCount } = run.predator
+  const prey = preyPressure(world.ecology, current.pop, predators.total, tick, run)
+  const preyOn = run.predator.ecology.enabled && run.predator.prey.enabled
   const cap = preyOn ? `cap ${prey.limit}` : `cap ${maxCount}`
   const preyHint = preyOn
-    ? ` ${current.pop} bots support ${prey.limit} predator${prey.limit === 1 ? '' : 's'} (${tuning.predator.prey.perPredator} bots each, at least ${tuning.predator.prey.minCount}, at most ${maxCount}).${
+    ? ` ${current.pop} bots support ${prey.limit} predator${prey.limit === 1 ? '' : 's'} (${run.predator.prey.perPredator} bots each, at least ${run.predator.prey.minCount}, at most ${maxCount}).${
         prey.leavesIn === null ? '' : ` Over the limit: one leaves in ${numberFormat.format(prey.leavesIn)} ticks.`
       }`
     : ''

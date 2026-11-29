@@ -163,6 +163,17 @@ describe('share links', () => {
     expect(await readShareFragment(plain.fragment)).toEqual({ ok: true, save: original })
   })
 
+  it('carry the map size in both link forms', async () => {
+    const original: Save = { ...save(40), features: ['terrain'], size: 'huge' }
+    const packed = await encodeShare(original)
+    const plain = encodeShareLegacy(original)
+    expect(packed.ok).toBe(true)
+    expect(plain.ok).toBe(true)
+    if (!packed.ok || !plain.ok) return
+    expect(await readShareFragment(packed.fragment)).toEqual({ ok: true, save: original })
+    expect(await readShareFragment(plain.fragment)).toEqual({ ok: true, save: original })
+  })
+
   it('uses the compressed form for a real run and it is much shorter than the plain form', async () => {
     const original = save(150)
     const encoded = await encodeShare(original)

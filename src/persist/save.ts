@@ -3,11 +3,14 @@
 // the state hash it had there. Loading replays the commands up to `tick` and
 // compares the hash (a mismatch means the simulation changed since the save).
 //
-//   { version: 3, seed, presetId, sim, tick, hash, commands: [{ tick, cmd }, ...], features? }
+//   { version: 3, seed, presetId, sim, tick, hash, commands: [{ tick, cmd }, ...], features?, size? }
 //
 // `features` is the optional last key: the experimental world rules the run was made with, in canonical order. It is
 // written only when there is at least one, so a plain save reads as before; no `SAVE_VERSION` bump, and an older build
 // refuses a save that has it (unknown field).
+//
+// `size` is the optional key after it: the map size of a bigger world ('large' or 'huge'). A standard world writes no key,
+// so its text is as before; no `SAVE_VERSION` bump, and an older build refuses a save that has it.
 //
 // `sim` is the simulation (rules) version that made the save (`SIM_VERSION` in content);
 // the ui compares it with the current one to word a hash mismatch.
@@ -26,7 +29,7 @@
 // is absent for Auto, so older saves read unchanged, but a save that has it cannot be opened by an older build.
 // A `placeNode` of a predator may likewise carry an optional last key `sex` (PS1, predator sexes); no `SAVE_VERSION` bump, an older build refuses such a save as a bad command.
 
-import type { Command, EventKind, NodeKind, Sex, WorldFeature } from '../sim/types.ts'
+import type { Command, EventKind, MapSizeId, NodeKind, Sex, WorldFeature } from '../sim/types.ts'
 
 export const SAVE_VERSION = 3
 
@@ -50,6 +53,9 @@ export const EVENT_KINDS = ['drought', 'bounty', 'plague', 'meteor', 'blight', '
 /** The experimental world rules a save may list, in canonical order. Kept in step with content by tests/save.test.ts. */
 export const FEATURE_IDS = ['poison', 'terrain', 'culture', 'predatorSexes', 'resistance'] as const satisfies readonly WorldFeature[]
 
+/** The map sizes a save may name: every size but standard, which is written as no key. Kept in step with content by tests/save.test.ts. */
+export const SIZE_IDS = ['large', 'huge'] as const satisfies readonly MapSizeId[]
+
 export type SavedCommand = { tick: number; cmd: Command }
 
 export type Save = {
@@ -65,6 +71,8 @@ export type Save = {
   commands: SavedCommand[]
   /** Experimental world rules the run was made with: never empty, absent for a plain world. */
   features?: WorldFeature[]
+  /** The map size of a bigger world; absent for a standard one. */
+  size?: (typeof SIZE_IDS)[number]
 }
 
 export type SaveErrorCode =
@@ -85,7 +93,7 @@ export type SaveResult = { ok: true; save: Save } | { ok: false; error: SaveErro
 const SEED_PATTERN = /^[A-Za-z0-9-]{1,32}$/
 const PRESET_PATTERN = /^[A-Za-z0-9_-]{1,32}$/
 const HASH_PATTERN = /^[0-9a-f]{16}$/
-const TOP_KEYS = ['version', 'seed', 'presetId', 'sim', 'tick', 'hash', 'commands', 'features']
+const TOP_KEYS = ['version', 'seed', 'presetId', 'sim', 'tick', 'hash', 'commands', 'features', 'size']
 
 function fail(code: SaveErrorCode, message: string): { ok: false; error: SaveError } {
   return { ok: false, error: { code, message } }
@@ -221,6 +229,10 @@ export function validateSave(value: unknown): SaveResult {
   if (features === null) {
     return fail('bad-field', 'The save lists experimental rules this version does not know.')
   }
+  const size = raw.size
+  if (size !== undefined && !inList(SIZE_IDS, size)) {
+    return fail('bad-field', 'The save has a map size this version does not know.')
+  }
   if (!Array.isArray(raw.commands)) return fail('bad-field', 'The save has no list of commands.')
   if (raw.commands.length > MAX_COMMANDS) {
     return fail('too-many-commands', `The save has too many commands (the limit is ${MAX_COMMANDS}).`)
@@ -258,6 +270,7 @@ export function validateSave(value: unknown): SaveResult {
       hash: raw.hash,
       commands,
       ...(features === undefined ? {} : { features }),
+      ...(size === undefined ? {} : { size }),
     },
   }
 }
@@ -288,6 +301,7 @@ export function encodeSave(save: Save): string {
     hash: save.hash,
     commands: save.commands.map((entry) => ({ tick: entry.tick, cmd: entry.cmd })),
     ...(save.features !== undefined && save.features.length > 0 ? { features: save.features } : {}),
+    ...(save.size !== undefined ? { size: save.size } : {}),
   })
 }
 
@@ -298,6 +312,7 @@ export function makeSave(
   hash: string,
   sim: number,
   features: readonly WorldFeature[] = [],
+  size: MapSizeId = 'standard',
 ): Save {
   return {
     version: SAVE_VERSION,
@@ -308,6 +323,7 @@ export function makeSave(
     hash,
     commands: run.commands.map((entry) => ({ tick: entry.tick, cmd: { ...entry.cmd } })),
     ...(features.length > 0 ? { features: [...features] } : {}),
+    ...(size !== 'standard' ? { size } : {}),
   }
 }
 

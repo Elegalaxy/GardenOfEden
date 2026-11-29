@@ -13,7 +13,7 @@
 //                           hashes are the same as for the same commands sent one by one). Only placeNode and placeBot
 //                           are accepted, at most MAX_BATCH (simHost.ts) per message. One frame, one heat snapshot and one
 //                           commandsResult answer the whole batch.
-//   reset{seed, presetId?, features?}
+//   reset{seed, presetId?, features?, size?}
 //                           start a new world (the eden preset when no preset is given; `features` are the experimental
 //                           world rules to switch on, none when absent).
 //   load{save}              rebuild a saved run in slices; progress comes back as messages.
@@ -47,6 +47,7 @@ import type {
   ActiveEvent,
   Bot,
   Command,
+  MapSizeId,
   DeathsByCause,
   Eaten,
   PredatorEcology,
@@ -90,6 +91,8 @@ export type RunInfo = {
   presetId: string
   /** Experimental world rules the run was made with, in canonical order (empty for a plain world). */
   features: WorldFeature[]
+  /** The map size of the run ('standard' unless a bigger one was picked). */
+  size: MapSizeId
   width: number
   height: number
 }
@@ -167,7 +170,7 @@ export type ToWorker =
   | { type: 'advance'; ticks: number; slow?: boolean }
   | { type: 'command'; reqId: number; cmd: Command }
   | { type: 'commands'; reqId: number; cmds: Command[] }
-  | { type: 'reset'; seed: string; presetId?: string; features?: WorldFeature[] }
+  | { type: 'reset'; seed: string; presetId?: string; features?: WorldFeature[]; size?: MapSizeId }
   | { type: 'load'; save: Save }
   | { type: 'cancelLoad' }
   | { type: 'exportSave'; reqId: number }

@@ -37,6 +37,7 @@ const run = (world: World, runId = 0): Frame['run'] => ({
   runId,
   seed: world.seed,
   features: [],
+  size: 'standard' as const,
   presetId: 'eden',
   width: world.width,
   height: world.height,

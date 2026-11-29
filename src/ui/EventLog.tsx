@@ -12,14 +12,13 @@
 
 import { useMemo, useState } from 'react'
 import type { ReactNode } from 'react'
-import { tuning } from '../content/index.ts'
 import type { SimEvent, SimEventType } from '../sim/types.ts'
 import { findBot, findNode } from './geometry.ts'
 import { EVENT_LABEL, KIND_LABEL, causeSentence, commandName, formatPoint } from './labels.ts'
 import { predatorBornPhrase, predatorEventPhrase } from './predatorInfo.ts'
 import { mergeLog } from './logMerge.ts'
 import type { LogEntry } from './logMerge.ts'
-import { centreOn, select, useWorldStore } from './store.ts'
+import { useRunTuning, centreOn, select, useWorldStore } from './store.ts'
 import type { Selection } from './tools.ts'
 import type { ViewWorld } from './viewWorld.ts'
 
@@ -144,6 +143,7 @@ function buildRows(
 }
 
 export function EventLog() {
+  const { logCap } = useRunTuning()
   const { world, selection } = useWorldStore()
   const [active, setActive] = useState<Record<SimEventType, boolean>>({
     birth: true,
@@ -191,7 +191,7 @@ export function EventLog() {
           </ol>
           <p className="log-foot">
             Showing {numberFormat.format(Math.min(list.matching, MAX_ROWS))} of {numberFormat.format(list.matching)} matching
-            events (the sim keeps the newest {numberFormat.format(tuning.logCap)}; every command you gave is kept).
+            events (the sim keeps the newest {numberFormat.format(logCap)}; every command you gave is kept).
           </p>
         </>
       )}

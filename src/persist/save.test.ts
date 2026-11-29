@@ -417,6 +417,43 @@ describe('experimental rules in a save', () => {
   })
 })
 
+describe('the map size in a save', () => {
+  const PLAIN = encodeSave(sample())
+
+  it('writes no key for a standard world, so the text is as before', () => {
+    expect(PLAIN).not.toContain('"size"')
+    expect(encodeSave(makeSave({ seed: 'a', tick: 5, commands: [] }, 'eden', HASH, 1, [], 'standard'))).toBe(
+      encodeSave(makeSave({ seed: 'a', tick: 5, commands: [] }, 'eden', HASH, 1)),
+    )
+    const decoded = decodeSave(PLAIN)
+    expect(decoded.ok && 'size' in decoded.save).toBe(false)
+  })
+
+  it.each(['large', 'huge'] as const)('roundtrips %s as the last key', (size) => {
+    const save: Save = { ...sample(), size }
+    expect(encodeSave(save)).toBe(`${PLAIN.slice(0, -1)},"size":"${size}"}`)
+    expect(decodeSave(encodeSave(save))).toEqual({ ok: true, save })
+  })
+
+  it('comes after the experimental rules', () => {
+    const save = makeSave({ seed: 'a', tick: 5, commands: [] }, 'eden', HASH, 1, ['poison'], 'huge')
+    expect(Object.keys(save).slice(-2)).toEqual(['features', 'size'])
+    expect(encodeSave(save)).toMatch(/"features":\["poison"\],"size":"huge"\}$/)
+    expect(decodeSave(encodeSave(save))).toEqual({ ok: true, save })
+  })
+
+  it.each([
+    ['the standard size spelled out', 'standard'],
+    ['an unknown size', 'giant'],
+    ['a number', 2],
+    ['null', null],
+    ['a list', ['large']],
+  ])('refuses %s', (_label, size) => {
+    const message = expectError({ ...raw(), size }, 'bad-field')
+    expect(message).toBe('The save has a map size this version does not know.')
+  })
+})
+
 describe('kind lists', () => {
   it('list every placeable kind and event kind once', () => {
     expect(new Set(PLACEABLE_KINDS).size).toBe(PLACEABLE_KINDS.length)

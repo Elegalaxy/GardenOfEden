@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
-import { FEATURES, SIM_VERSION, edenPreset, nodeDefs, rules, tuning } from '../src/content/index.ts'
-import { EVENT_KINDS, FEATURE_IDS, PLACEABLE_KINDS, decodeSave, encodeSave, makeSave } from '../src/persist/save.ts'
+import { FEATURES, SIZES, SIM_VERSION, edenPreset, nodeDefs, rules, tuning } from '../src/content/index.ts'
+import { EVENT_KINDS, FEATURE_IDS, PLACEABLE_KINDS, SIZE_IDS, decodeSave, encodeSave, makeSave } from '../src/persist/save.ts'
 import type { Save } from '../src/persist/save.ts'
 import { decodeShare, encodeShare } from '../src/persist/share.ts'
 import { applyCommand } from '../src/sim/commands.ts'
@@ -55,6 +55,10 @@ function saveOf(world: World): Save {
 describe('save format and content', () => {
   it('lists the same experimental rules as the content, in the same order', () => {
     expect([...FEATURE_IDS]).toEqual(FEATURES.map((feature) => feature.id))
+  })
+
+  it('lists the same map sizes as the content, but for the standard one', () => {
+    expect([...SIZE_IDS]).toEqual(SIZES.map((size) => size.id).filter((id) => id !== 'standard'))
   })
 
   it('lists the same placeable node kinds and event kinds as the content', () => {

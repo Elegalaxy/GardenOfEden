@@ -27,7 +27,7 @@ import type { EventBand } from './chartMath.ts'
 import { EVENT_LABEL, EVENT_LETTER, commandLetter, commandName, formatPoint } from './labels.ts'
 import { predatorLimit } from '../sim/predators.ts'
 import { predatorSeries } from './predatorInfo.ts'
-import { useWorldStore } from './store.ts'
+import { useRunTuning, useWorldStore } from './store.ts'
 import { useElementWidth } from './useElementWidth.ts'
 import type { ViewWorld } from './viewWorld.ts'
 
@@ -39,7 +39,6 @@ const STRIP_GAP_PX = 8
 const STRIP_PX = ecologyOn ? 56 : 0
 const STRIP_PAD_PX = 5
 const HEIGHT = MARGIN.top + PLOT_HEIGHT + MARGIN.bottom + (ecologyOn ? STRIP_GAP_PX + STRIP_PX : 0)
-const PREDATOR_MAX = tuning.predator.maxCount
 const DIVISIONS = 4
 const MARKER_SNAP_PX = 7
 const MIN_LETTER_GAP_PX = 13
@@ -124,13 +123,15 @@ function buildChartData(
 
 export function PopulationChart() {
   const { world, tick } = useWorldStore()
+  const run = useRunTuning()
+  const predatorMax = run.predator.maxCount
   const [wrapRef, width] = useElementWidth()
   const [hoverTick, setHoverTick] = useState<number | null>(null)
 
   const plotWidth = Math.max(0, width - MARGIN.left - MARGIN.right)
   const plotHeight = PLOT_HEIGHT
   const stripTop = MARGIN.top + plotHeight + STRIP_GAP_PX
-  const stripY = (v: number): number => stripTop + STRIP_PX - STRIP_PAD_PX - (Math.min(v, PREDATOR_MAX) / PREDATOR_MAX) * (STRIP_PX - 2 * STRIP_PAD_PX)
+  const stripY = (v: number): number => stripTop + STRIP_PX - STRIP_PAD_PX - (Math.min(v, predatorMax) / predatorMax) * (STRIP_PX - 2 * STRIP_PAD_PX)
 
   // The world is mutated in place, so this key (not the world object) says when the chart data is stale.
   const revision = `${tick}/${world.log.length}/${world.commands.length}`
@@ -177,7 +178,7 @@ export function PopulationChart() {
     ? points
         .map((p, i) => {
           const x = px(p.tick).toFixed(1)
-          const y = stripY(predatorLimit(p.pop, tuning)).toFixed(1)
+          const y = stripY(predatorLimit(p.pop, run)).toFixed(1)
           return i === 0 ? `M${x},${y}` : `H${x}V${y}`
         })
         .join('')
@@ -282,7 +283,7 @@ export function PopulationChart() {
               <line x1="1" x2="29" y1="5" y2="5" className="line-predator" />
             </svg>
             Predators <strong className="figure">{shownPredators === undefined ? '0' : numberFormat.format(shownPredators)}</strong>
-            <span className="legend-note">strip below, max {PREDATOR_MAX}</span>
+            <span className="legend-note">strip below, max {predatorMax}</span>
           </li>
         )}
         <li>
@@ -359,10 +360,10 @@ export function PopulationChart() {
             })}
             {ecologyOn && (
               <g className="predator-strip">
-                <title>{preyOn ? `Predators alive (solid dotted line) and the room the bots leave them (faint stepped line), 0 to the cap of ${PREDATOR_MAX}` : `Predators alive (0 to the cap of ${PREDATOR_MAX})`}</title>
+                <title>{preyOn ? `Predators alive (solid dotted line) and the room the bots leave them (faint stepped line), 0 to the cap of ${predatorMax}` : `Predators alive (0 to the cap of ${predatorMax})`}</title>
                 <rect x={MARGIN.left} y={stripTop} width={plotWidth} height={STRIP_PX} className="strip-bg" />
-                <line x1={MARGIN.left} x2={width - MARGIN.right} y1={stripY(PREDATOR_MAX)} y2={stripY(PREDATOR_MAX)} className="strip-cap" />
-                {[0, PREDATOR_MAX / 2, PREDATOR_MAX].map((value) => (
+                <line x1={MARGIN.left} x2={width - MARGIN.right} y1={stripY(predatorMax)} y2={stripY(predatorMax)} className="strip-cap" />
+                {[0, predatorMax / 2, predatorMax].map((value) => (
                   <text key={value} x={MARGIN.left - 6} y={stripY(value) + 4} textAnchor="end" className="axis-text">
                     {value}
                   </text>

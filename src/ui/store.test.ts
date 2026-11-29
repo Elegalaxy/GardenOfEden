@@ -282,6 +282,20 @@ describe('resetWorld', () => {
     expect(runRules().tuning.terrain.enabled).toBe(false)
   })
 
+  it('starts a world on a bigger map, with its limits in the page rules, and refuses one for a scenario', async () => {
+    expect(resetWorld('sized', 'blank', [], 'large')).toBe(true)
+    await settled()
+    expect(getSnapshot().size).toBe('large')
+    expect(getSnapshot().world.width).toBe(240)
+    expect(runRules().tuning.predator.maxCount).toBe(tuning.predator.maxCount * 4)
+    expect(resetWorld('sized', 'hard-times', [], 'huge')).toBe(false)
+    expect(getSnapshot().size).toBe('large')
+    resetWorld('sized', 'blank')
+    await settled()
+    expect(getSnapshot().size).toBe('standard')
+    expect(runRules().tuning.predator.maxCount).toBe(tuning.predator.maxCount)
+  })
+
   it('changes the run id only when a different run replaces the current one', async () => {
     const first = getSnapshot().runId
     await advance(20, 1)

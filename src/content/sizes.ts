@@ -42,10 +42,15 @@ export function findSize(id: MapSizeId): SizeInfo {
   return found
 }
 
+/** Whether a world of this preset may have this size: a scenario (a preset with a script) is standard only. */
+export function sizeAllowed(preset: Preset, size: MapSizeId): boolean {
+  return size === 'standard' || preset.script === undefined || preset.script.length === 0
+}
+
 /** The preset laid out on a map of this size: the same object for standard; throws for a scenario on a bigger one. */
 export function presetForSize(preset: Preset, size: MapSizeId): Preset {
   if (size === 'standard') return preset
-  if (preset.script !== undefined && preset.script.length > 0) {
+  if (!sizeAllowed(preset, size)) {
     throw new Error(`The ${preset.label} scenario uses the standard map.`)
   }
   const { k } = findSize(size)

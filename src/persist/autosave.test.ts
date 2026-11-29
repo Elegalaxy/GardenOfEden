@@ -54,6 +54,13 @@ describe('autosave', () => {
     expect(readAutosave(storage)).toEqual(featured)
   })
 
+  it('keeps the map size of the run', () => {
+    const storage = memory()
+    const sized: Save = { ...run, size: 'large' }
+    expect(writeAutosave(storage, sized)).toBe(true)
+    expect(readAutosave(storage)).toEqual(sized)
+  })
+
   it('treats damaged stored text as no autosave', () => {
     const storage = memory()
     storage.setItem(AUTOSAVE_KEY, '{"version":1,"seed":"a"}')

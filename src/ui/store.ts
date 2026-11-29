@@ -39,11 +39,11 @@
 // `settled()` to wait until every earlier message has been answered.
 
 import { useSyncExternalStore } from 'react'
-import { SIM_VERSION, edenPreset, featureRules, rules, tuning } from '../content/index.ts'
+import { SIM_VERSION, edenPreset, findPreset, rules, runRules as sizedRules, sizeAllowed, tuning } from '../content/index.ts'
 import type { Save } from '../persist/save.ts'
 import type { CommandResult } from '../sim/commands.ts'
 import type { FamilyView, FounderLine } from '../sim/lineage.ts'
-import type { Command, DeathsByCause, NodeKind, Rules, Sex, SimEvent, WorldFeature } from '../sim/types.ts'
+import type { MapSizeId, Command, DeathsByCause, NodeKind, Rules, Sex, SimEvent, WorldFeature } from '../sim/types.ts'
 import { createWorld, totalDeaths, totalFood } from '../sim/world.ts'
 import { DEFAULT_PLACE_COUNT, batchNotice, botCommand, bulkCommands } from './bulk.ts'
 import type { BatchResult, PlaceCount } from './bulk.ts'
@@ -114,6 +114,8 @@ export type WorldSnapshot = {
   presetId: string
   /** Experimental world rules of the run (empty for a plain world). */
   features: WorldFeature[]
+  /** Map size of the run. */
+  size: MapSizeId
   /** Changes whenever a different run replaces the current one (new world, or a load). */
   runId: number
   tick: number
@@ -195,6 +197,7 @@ function makeSnapshot(): WorldSnapshot {
     seed: view.seed,
     presetId: view.presetId,
     features: view.features,
+    size: view.size,
     runId: view.runId,
     tick: view.tick,
     population: view.bots.length,
@@ -260,9 +263,9 @@ export function useStoreValue<T>(pick: (snapshot: WorldSnapshot) => T): T {
   return useSyncExternalStore(subscribe, () => pick(getSnapshot()), () => pick(getSnapshot()))
 }
 
-/** The tuning of the run on screen (`runRules`), for a panel that words a number a run may change. The same object while the run's features stay. */
+/** The tuning of the run on screen (`runRules`), for a panel that words a number a run may change. The same object while the run's features and size stay. */
 export function useRunTuning(): Rules['tuning'] {
-  return useStoreValue((current) => featureRules(current.features).tuning)
+  return useStoreValue((current) => sizedRules(current.features, current.size).tuning)
 }
 
 // ---- Talking to the worker ----
@@ -804,9 +807,9 @@ export function select(next: Selection | null): void {
   publish()
 }
 
-/** The rules of the run on screen: the shipped ones, with its experimental world rules on. For page-side checks and wording. */
+/** The rules of the run on screen: the shipped ones, with its experimental world rules on and sized for its map. For page-side checks and wording. */
 export function runRules(): Rules {
-  return featureRules(view.features)
+  return sizedRules(view.features, view.size)
 }
 
 function describeApplied(cmd: Command, id: number, killed: number): string {
@@ -824,7 +827,7 @@ function describeApplied(cmd: Command, id: number, killed: number): string {
 
 /** True when a refused predator placement hit the cap, going by the page's copy of the nodes (E3: the notice then says who the predators are). */
 function predatorCapHit(cmd: Command, reason: string): boolean {
-  return cmd.type === 'placeNode' && cmd.kind === 'predator' && /too many/i.test(reason) && predatorCounts(view.nodes, tuning).total >= tuning.predator.maxCount
+  return cmd.type === 'placeNode' && cmd.kind === 'predator' && /too many/i.test(reason) && predatorCounts(view.nodes, tuning).total >= runRules().tuning.predator.maxCount
 }
 
 /**
@@ -841,7 +844,7 @@ export function dispatch(cmd: Command): Promise<CommandResult> {
     if (msg.type !== 'commandResult') return { ok: false, reason: 'No answer.' }
     const { result } = msg
     const capped = !result.ok && predatorCapHit(cmd, result.reason)
-    say(result.ok, result.ok ? describeApplied(cmd, result.id, msg.meteorKills) : capped ? predatorCapNotice(view.nodes, tuning) : result.reason)
+    say(result.ok, result.ok ? describeApplied(cmd, result.id, msg.meteorKills) : capped ? predatorCapNotice(view.nodes, runRules().tuning) : result.reason)
     publish()
     return result
   })
@@ -876,7 +879,7 @@ export async function dispatchBatch(cmds: Command[], noun: string): Promise<Batc
     }
   }
   const capNote =
-    result.firstReason !== null && cmds.some((cmd) => predatorCapHit(cmd, result.firstReason ?? '')) ? ` ${predatorCapNotice(view.nodes, tuning)}` : ''
+    result.firstReason !== null && cmds.some((cmd) => predatorCapHit(cmd, result.firstReason ?? '')) ? ` ${predatorCapNotice(view.nodes, runRules().tuning)}` : ''
   say(result.placed > 0, `${batchNotice(noun, result)}${capNote}`)
   publish()
   return result
@@ -941,18 +944,21 @@ export function clickMap(x: number, y: number, reach: number): void {
 
 /**
  * Starts a fresh world for `seed` (the eden preset unless `presetId` names another) with the experimental rules in
- * `features` (canonical order, none by default). Returns false (and changes nothing) for an invalid seed or while a load runs.
+ * `features` (canonical order, none by default), on a map of `size`. Returns false (and changes nothing) for an invalid seed,
+ * a bigger map for a scenario, or while a load runs.
  * The new world appears when the worker's first frame for it arrives (use `settled()` to wait for it).
  */
-export function resetWorld(seed: string, presetId?: string, features: readonly WorldFeature[] = []): boolean {
+export function resetWorld(seed: string, presetId?: string, features: readonly WorldFeature[] = [], size: MapSizeId = 'standard'): boolean {
   if (!isValidSeed(seed) || load !== null) return false
+  const preset = findPreset(presetId ?? edenPreset.id)
+  if (preset !== undefined && !sizeAllowed(preset, size)) return false
   due = 0
   saveNotice = null
   selection = null
   resetCamera()
   alpha = 1
   say(true, `Started a new world with seed "${seed}".`)
-  client.post({ type: 'reset', seed, presetId, ...(features.length > 0 ? { features: [...features] } : {}) })
+  client.post({ type: 'reset', seed, presetId, ...(features.length > 0 ? { features: [...features] } : {}), ...(size !== 'standard' ? { size } : {}) })
   publish()
   return true
 }

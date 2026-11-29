@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest'
 
-import { SIM_VERSION, edenPreset, featureRules, findPreset, presetWithFeatures, rules } from '../content/index.ts'
+import { SIM_VERSION, edenPreset, featureRules, findPreset, presetWithFeatures, rules, runPreset, runRules } from '../content/index.ts'
 import { SAVE_VERSION } from '../persist/save.ts'
 import type { Save } from '../persist/save.ts'
 import { stateHash } from '../sim/hash.ts'
 import { familyView, founderLines } from '../sim/lineage.ts'
 import { replayWorld } from '../sim/replay.ts'
-import type { Command, WorldFeature } from '../sim/types.ts'
+import type { Command, MapSizeId, WorldFeature } from '../sim/types.ts'
 import { unpackBots } from './botColumns.ts'
 import type { FromWorker, Frame, ToWorker } from './protocol.ts'
 import { LOADING_REASON, checkLoad, createHostRunner, createSimHost } from './simHost.ts'
@@ -139,6 +139,64 @@ describe('experimental rules', () => {
   it('refuses to check a save that lists rules it does not have', () => {
     expect(checkLoad({ seed: 'a', presetId: 'eden', features: ['gravity' as WorldFeature] })).toMatch(/experimental rules/)
     expect(checkLoad({ seed: 'a', presetId: 'eden', features: ['poison'] })).toBeNull()
+  })
+})
+
+describe('map sizes', () => {
+  const reset = (host: SimHost, size?: MapSizeId, presetId = 'eden'): Frame =>
+    framesOf(host.handle({ type: 'reset', seed: 'a', presetId, ...(size === undefined ? {} : { size }) }))[0]!
+
+  it('starts a standard world with no size in the save', () => {
+    const host = makeHost()
+    expect(advance(host, 0).run.size).toBe('standard')
+    expect(reset(host).run).toMatchObject({ size: 'standard', width: 120, height: 80 })
+    expect('size' in exportSave(host)).toBe(false)
+  })
+
+  it('shows a bigger map in the frame and the save, and runs on its sized rules and preset', () => {
+    const host = makeHost()
+    const frame = reset(host, 'large')
+    expect(frame.run).toMatchObject({ size: 'large', width: 240, height: 160 })
+    expect(host.world.bots).toHaveLength(edenPreset.scatterBots * 4)
+    expect(host.heat.width).toBe(240)
+    someRun(host)
+    const save = exportSave(host)
+    expect(save.size).toBe('large')
+    const replayed = replayWorld('a', runPreset(edenPreset, [], 'large'), runRules([], 'large'), save.commands, save.tick)
+    expect(save.hash).toBe(stateHash(replayed))
+    // A later standard world is standard again.
+    expect(reset(host).run).toMatchObject({ size: 'standard', width: 120 })
+  })
+
+  it('ignores a reset with a size it does not know, or a bigger scenario', () => {
+    const host = makeHost()
+    const before = host.world
+    expect(reset(host, 'giant' as MapSizeId).run).toMatchObject({ runId: 0, size: 'standard' })
+    expect(reset(host, 'large', 'hard-times').run).toMatchObject({ runId: 0, size: 'standard' })
+    expect(host.world).toBe(before)
+  })
+
+  it('loads a saved sized run to the same hash and keeps running on its rules', () => {
+    const source = makeHost()
+    framesOf(source.handle({ type: 'reset', seed: 'a', size: 'large', features: ['terrain'] }))
+    someRun(source)
+    const save = exportSave(source)
+    const host = makeHost()
+    host.handle({ type: 'load', save })
+    const messages = finishLoad(host)
+    expect(only(messages, 'loadDone').outcome).toMatchObject({ status: 'loaded', hashMatches: true })
+    expect(framesOf(messages)[0]!.run).toMatchObject({ size: 'large', width: 240, features: ['terrain'] })
+    expect(host.heat.width).toBe(240)
+    advance(source, 100)
+    advance(host, 100)
+    expect(exportSave(host)).toEqual(exportSave(source))
+  })
+
+  it('refuses to check a save with a size it does not have, or a bigger scenario', () => {
+    expect(checkLoad({ seed: 'a', presetId: 'eden', size: 'giant' as 'large' })).toMatch(/map size/)
+    expect(checkLoad({ seed: 'a', presetId: 'hard-times', size: 'large' })).toMatch(/standard map/)
+    expect(checkLoad({ seed: 'a', presetId: 'hard-times' })).toBeNull()
+    expect(checkLoad({ seed: 'a', presetId: 'eden', size: 'huge' })).toBeNull()
   })
 })
 

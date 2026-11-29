@@ -20,7 +20,7 @@
 //    the selected bot's memory) ride along at most about four times a second, when asked for,
 //    and with every answer to a command, a selection or a new run (see protocol.ts).
 
-import { SIM_VERSION, edenPreset, featureRules, findPreset, isFeatureList, presetWithFeatures, rules as defaultRules, rulesWithFeatures } from '../content/index.ts'
+import { SIM_VERSION, edenPreset, findPreset, isFeatureList, isMapSizeId, rules as defaultRules, rulesForSize, rulesWithFeatures, runPreset, runRules, sizeAllowed } from '../content/index.ts'
 import { makeSave } from '../persist/save.ts'
 import type { Save } from '../persist/save.ts'
 import { applyCommand } from '../sim/commands.ts'
@@ -28,7 +28,7 @@ import type { CommandResult } from '../sim/commands.ts'
 import { stateHash } from '../sim/hash.ts'
 import { familyView, founderLines } from '../sim/lineage.ts'
 import { step } from '../sim/step.ts'
-import type { Rules, World, WorldFeature } from '../sim/types.ts'
+import type { MapSizeId, Rules, World, WorldFeature } from '../sim/types.ts'
 import { createWorld } from '../sim/world.ts'
 import { packBots } from './botColumns.ts'
 import { findBot } from './geometry.ts'
@@ -61,11 +61,15 @@ export function replayFailureMessage(saveSim: number, reason: string): string {
 }
 
 /** Why a save cannot be loaded by this version (unknown preset, bad seed), or null. The text has no "kept" suffix. */
-export function checkLoad(save: Pick<Save, 'seed' | 'presetId' | 'features'>): string | null {
-  if (findPreset(save.presetId) === undefined) {
+export function checkLoad(save: Pick<Save, 'seed' | 'presetId' | 'features' | 'size'>): string | null {
+  const preset = findPreset(save.presetId)
+  if (preset === undefined) {
     return `This save needs the "${save.presetId}" preset, which this version does not have.`
   }
   if (!isFeatureList(save.features ?? [])) return 'This save lists experimental rules this version does not have.'
+  const size = save.size ?? 'standard'
+  if (!isMapSizeId(size)) return 'This save has a map size this version does not have.'
+  if (!sizeAllowed(preset, size)) return 'This save asks for a bigger map of a scenario, which only has the standard map.'
   if (!isValidSeed(save.seed)) return 'This save has an invalid seed.'
   return null
 }
@@ -163,16 +167,18 @@ export type HostOptions = {
 
 export function createSimHost(options: HostOptions = {}): SimHost {
   const baseRules = options.rules ?? defaultRules
-  /** The base rules with a run's experimental rules on (the base itself when there are none). */
-  const rulesFor = (list: readonly WorldFeature[]): Rules => (baseRules === defaultRules ? featureRules(list) : rulesWithFeatures(baseRules, list))
+  /** The base rules with a run's experimental rules on and sized for its map (the base itself for neither). */
+  const rulesFor = (list: readonly WorldFeature[], mapSize: MapSizeId): Rules =>
+    baseRules === defaultRules ? runRules(list, mapSize) : rulesForSize(rulesWithFeatures(baseRules, list), mapSize)
   const now = options.now ?? ((): number => performance.now())
   const slowIntervalMs = options.slowIntervalMs ?? SLOW_INTERVAL_MS
   const loadSliceMs = options.loadSliceMs ?? LOAD_SLICE_MS
   const heatIntervalMs = options.heatIntervalMs ?? HEAT_INTERVAL_MS
 
   let features: WorldFeature[] = []
-  let runRules = rulesFor(features)
-  let world = createWorld(DEFAULT_SEED, edenPreset, runRules)
+  let size: MapSizeId = 'standard'
+  let activeRules = rulesFor(features, size)
+  let world = createWorld(DEFAULT_SEED, edenPreset, activeRules)
   let presetId: string = edenPreset.id
   let runId = 0
   let selectedId: number | null = null
@@ -196,7 +202,7 @@ export function createSimHost(options: HostOptions = {}): SimHost {
     const t = now()
     const slow = forceSlow || t - lastSlowAt >= slowIntervalMs
     if (slow) lastSlowAt = t
-    return buildFrame(world, { runId, seed: world.seed, presetId, features, width: world.width, height: world.height }, selectedId, slow)
+    return buildFrame(world, { runId, seed: world.seed, presetId, features, size, width: world.width, height: world.height }, selectedId, slow)
   }
 
   const kept = (message: string): string => `${message} Your current run was kept.`
@@ -209,10 +215,12 @@ export function createSimHost(options: HostOptions = {}): SimHost {
       return [{ type: 'loadDone', outcome: { status: 'failed', message: kept(problem ?? 'This save has an unknown preset.') } }]
     }
     try {
-      // The replay builds its own heat grid, observing the same moments as the live host does.
-      const loadHeat = createHeat(preset.width, preset.height)
       const wanted = save.features ?? []
-      const job = createReplayJob(save.seed, presetWithFeatures(preset, wanted), rulesFor(wanted), save.commands, save.tick, (replayed) => observeWorld(loadHeat, replayed))
+      const wantedSize = save.size ?? 'standard'
+      const sized = runPreset(preset, wanted, wantedSize)
+      // The replay builds its own heat grid, observing the same moments as the live host does.
+      const loadHeat = createHeat(sized.width, sized.height)
+      const job = createReplayJob(save.seed, sized, rulesFor(wanted, wantedSize), save.commands, save.tick, (replayed) => observeWorld(loadHeat, replayed))
       load = { job, save, heat: loadHeat }
     } catch (error) {
       const reason = error instanceof Error ? error.message : 'unknown error'
@@ -242,7 +250,8 @@ export function createSimHost(options: HostOptions = {}): SimHost {
     heat = current.heat
     presetId = save.presetId
     features = [...(save.features ?? [])]
-    runRules = rulesFor(features)
+    size = save.size ?? 'standard'
+    activeRules = rulesFor(features, size)
     runId += 1
     selectedId = null
     load = null
@@ -268,7 +277,7 @@ export function createSimHost(options: HostOptions = {}): SimHost {
       case 'advance': {
         if (load === null && Number.isFinite(msg.ticks)) {
           for (let i = Math.floor(msg.ticks); i > 0; i -= 1) {
-            step(world, runRules)
+            step(world, activeRules)
             observeWorld(heat, world)
           }
         }
@@ -276,7 +285,7 @@ export function createSimHost(options: HostOptions = {}): SimHost {
       }
       case 'command': {
         const meteorBefore = world.deathsByCause.meteor
-        const result: CommandResult = load !== null ? { ok: false, reason: LOADING_REASON } : applyCommand(world, runRules, msg.cmd)
+        const result: CommandResult = load !== null ? { ok: false, reason: LOADING_REASON } : applyCommand(world, activeRules, msg.cmd)
         // A meteor kills at command time, so the heat must see the world right after a command, too.
         if (result.ok) observeWorld(heat, world)
         return [
@@ -293,7 +302,7 @@ export function createSimHost(options: HostOptions = {}): SimHost {
           if (load !== null) return { ok: false, reason: LOADING_REASON }
           if (index >= MAX_BATCH) return { ok: false, reason: BATCH_SIZE_REASON }
           if (cmd.type !== 'placeNode' && cmd.type !== 'placeBot') return { ok: false, reason: BATCH_KIND_REASON }
-          const result = applyCommand(world, runRules, cmd)
+          const result = applyCommand(world, activeRules, cmd)
           if (result.ok) anyApplied = true
           return result
         })
@@ -303,10 +312,12 @@ export function createSimHost(options: HostOptions = {}): SimHost {
       case 'reset': {
         const preset = findPreset(msg.presetId ?? edenPreset.id)
         const wanted: unknown = msg.features ?? []
-        if (load === null && preset !== undefined && isValidSeed(msg.seed) && isFeatureList(wanted)) {
+        const wantedSize: unknown = msg.size ?? 'standard'
+        if (load === null && preset !== undefined && isValidSeed(msg.seed) && isFeatureList(wanted) && isMapSizeId(wantedSize) && sizeAllowed(preset, wantedSize)) {
           features = [...wanted]
-          runRules = rulesFor(features)
-          world = createWorld(msg.seed, presetWithFeatures(preset, features), runRules)
+          size = wantedSize
+          activeRules = rulesFor(features, size)
+          world = createWorld(msg.seed, runPreset(preset, features, size), activeRules)
           heat = createHeat(world.width, world.height)
           presetId = preset.id
           runId += 1
@@ -322,7 +333,7 @@ export function createSimHost(options: HostOptions = {}): SimHost {
         return [{ type: 'loadDone', outcome: { status: 'cancelled' } }]
       }
       case 'exportSave':
-        return [{ type: 'save', reqId: msg.reqId, save: makeSave(world, presetId, stateHash(world), SIM_VERSION, features) }]
+        return [{ type: 'save', reqId: msg.reqId, save: makeSave(world, presetId, stateHash(world), SIM_VERSION, features, size) }]
       case 'select':
         selectedId = typeof msg.id === 'number' ? msg.id : null
         return [{ type: 'frame', frame: frame(true) }]
