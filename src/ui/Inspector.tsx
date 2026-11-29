@@ -232,7 +232,7 @@ function BotDetails({ bot, world }: { bot: ViewBot; world: ViewWorld }) {
           )}
         </Row>
       </dl>
-      <button type="button" className="secondary show-family" onClick={() => revealFamily(bot.id)}>
+      <button type="button" className="secondary show-family family-link" onClick={() => revealFamily(bot.id)}>
         Show family tree
       </button>
       <h4>Traits</h4>
@@ -501,7 +501,7 @@ function GoneNotice({ selection, world }: { selection: Selection; world: ViewWor
       </p>
       <div className="gone-actions">
         {selection.kind === 'bot' && (
-          <button type="button" className="secondary" onClick={() => revealFamily(selection.id)}>
+          <button type="button" className="secondary family-link" onClick={() => revealFamily(selection.id)}>
             Show family tree
           </button>
         )}

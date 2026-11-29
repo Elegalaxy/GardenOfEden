@@ -10,7 +10,8 @@ import { useEffect } from 'react'
 import { KIND_LETTER, nextBotSexLabel } from './labels.ts'
 import { globalEventForKey } from './eventInfo.ts'
 import { PLACE_COUNTS } from './bulk.ts'
-import { dispatch, setBotSex, setPlaceCount, setTool, useWorldStore } from './store.ts'
+import { dispatch, getSnapshot, setBotSex, setPlaceCount, setTool, useWorldStore } from './store.ts'
+import { fullscreenEscape } from './useFullscreen.ts'
 import { isTypingTarget } from './typing.ts'
 import { PredatorKey } from './PredatorKey.tsx'
 import { TOOLS, placesThings, toolForKey, toolInfo } from './tools.ts'
@@ -57,6 +58,11 @@ export function Toolbar() {
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent): void => {
       if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || isTypingTarget(event.target)) return
+      // In full screen Esc closes the innermost open thing first (fullscreen.ts).
+      if (event.key === 'Escape' && fullscreenEscape(getSnapshot().tool, getSnapshot().selection !== null)) {
+        event.preventDefault()
+        return
+      }
       const global = globalEventForKey(event.key)
       if (global !== null) {
         event.preventDefault()
@@ -82,6 +88,7 @@ export function Toolbar() {
             className="secondary tool-button"
             aria-pressed={tool === info.id}
             aria-keyshortcuts={info.key}
+            title={`${info.label} (${info.key})`}
             onClick={() => setTool(info.id)}
           >
             <ToolBadge id={info.id} />

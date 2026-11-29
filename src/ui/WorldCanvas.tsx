@@ -17,7 +17,7 @@
 // they do, in text. Area events are drawn on the map itself (render.ts).
 
 import { useEffect, useRef, useState } from 'react'
-import type { ReactNode } from 'react'
+import type { CSSProperties, ReactNode } from 'react'
 import { tuning } from '../content/index.ts'
 import { checkCommand } from '../sim/commands.ts'
 import type { Command } from '../sim/types.ts'
@@ -206,7 +206,7 @@ export function WorldCanvas({ children }: { children?: ReactNode }) {
   const info = toolInfo(tool)
   const banners = world.events.filter((event) => event.kind === 'drought' || event.kind === 'bounty')
   return (
-    <div className="map-frame" ref={wrapRef} style={{ aspectRatio: `${world.width} / ${world.height}` }}>
+    <div className="map-frame" ref={wrapRef} style={{ aspectRatio: `${world.width} / ${world.height}`, '--map-aspect': world.width / world.height } as CSSProperties}>
       <canvas
         ref={canvasRef}
         className={`map-canvas tool-${tool}${camera.zoom > 1 ? ' zoomed' : ''}`}

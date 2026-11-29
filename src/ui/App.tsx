@@ -1,9 +1,10 @@
-import { useEffect } from 'react'
+import { useEffect, useRef } from 'react'
 import { DeathCauses } from './DeathCauses.tsx'
 import { BotColourControl } from './BotColourControl.tsx'
 import { EventLog } from './EventLog.tsx'
 import { EventsPanel } from './EventsPanel.tsx'
 import { FamilyPanel } from './FamilyPanel.tsx'
+import { FullscreenBar } from './FullscreenBar.tsx'
 import { HeatLegend } from './HeatLegend.tsx'
 import { DenKey, PredatorKey } from './PredatorKey.tsx'
 import { Inspector } from './Inspector.tsx'
@@ -20,6 +21,8 @@ import { startLoop } from './loop.ts'
 import { tuning } from '../content/index.ts'
 import { watchShareLinks } from './shareLink.ts'
 import { useEngine, useRunTuning, useWorldStore } from './store.ts'
+import { closeDrawer, hideInspector } from './fullscreen.ts'
+import { useFullscreen } from './useFullscreen.ts'
 import { roughGroundNote } from './labels.ts'
 import { toolInfo } from './tools.ts'
 import './styles.css'
@@ -139,11 +142,27 @@ function EmptyWorld() {
   )
 }
 
+/** The close button on top of a panel that floats over the full screen map. */
+function ClosePanel({ label, onClose }: { label: string; onClose: () => void }) {
+  return (
+    <div className="fs-panel-head">
+      <button type="button" className="secondary fs-close" aria-label={label} onClick={onClose}>
+        Close <span aria-hidden="true">✕</span>
+      </button>
+    </div>
+  )
+}
+
 export default function App() {
   useEffect(() => startLoop(), [])
   useEffect(() => watchShareLinks(), [])
   useEffect(() => startAutosave(), [])
   const engine = useEngine()
+  // Full screen is one switch of classes on the workspace (fullscreen.ts, panels.css): nothing remounts, so the canvas,
+  // the camera and every panel keep their state.
+  const workspaceRef = useRef<HTMLDivElement>(null)
+  const { state: fs, inspector } = useFullscreen(workspaceRef)
+  const workspaceClass = `workspace${fs.active ? ' is-fullscreen' : ''}${fs.drawer ? ' fs-drawer' : ''}${inspector ? ' fs-inspect' : ''}`
   return (
     <main className="app" data-sim={engine}>
       <div className="layout">
@@ -151,7 +170,8 @@ export default function App() {
           <h1>Garden of Eden</h1>
           <RunMenu />
         </header>
-        <div className="workspace">
+        <div className={workspaceClass} ref={workspaceRef}>
+          {fs.active ? <FullscreenBar /> : null}
           <div className="area-stats">
             <StatsStrip />
           </div>
@@ -169,15 +189,19 @@ export default function App() {
           <div className="area-status">
             <ToolStatus />
           </div>
-          <div className="area-heat">
-            <BotColourControl />
-            <HeatLegend />
+          {/* No box of its own in the normal view; in full screen it is the "More" panel over the map. */}
+          <div className="area-drawer">
+            {fs.active ? <ClosePanel label="Close events and layers" onClose={closeDrawer} /> : null}
+            <div className="area-heat">
+              <BotColourControl />
+              <HeatLegend />
+            </div>
+            <div className="area-events">
+              <EventsPanel />
+            </div>
           </div>
           <div className="area-legend">
             <Legend />
-          </div>
-          <div className="area-events">
-            <EventsPanel />
           </div>
           <div className="area-chart">
             <PopulationChart />
@@ -186,6 +210,7 @@ export default function App() {
           </div>
           <div className="area-side">
             <div className="side-inspector">
+              {fs.active ? <ClosePanel label="Close inspector" onClose={hideInspector} /> : null}
               <Inspector />
             </div>
             <div className="side-family">

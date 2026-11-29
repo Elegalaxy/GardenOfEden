@@ -56,6 +56,7 @@ import { DEFAULT_BOT_COLOUR, nextBotColourMode } from './botColour.ts'
 import type { BotColour } from './botColour.ts'
 import { nextHeatLayer } from './heat.ts'
 import type { HeatLayer, HeatRange, HeatSnapshot } from './heat.ts'
+import { closeDrawer, showInspector } from './fullscreen.ts'
 import { highlightKey, highlightText, highlightsOf, nextHighlightIndex } from './highlights.ts'
 import type { Pulse } from './highlights.ts'
 import { formatPoint } from './labels.ts'
@@ -786,6 +787,8 @@ export function setBotSex(next: Sex | null): void {
 }
 
 export function setTool(next: Tool): void {
+  // Arming a world event (from the full screen "More" panel or its key) needs the map free for the click.
+  if (toolInfo(next).event !== undefined) closeDrawer()
   if (next === tool) return
   tool = next
   notice = null
@@ -793,6 +796,8 @@ export function setTool(next: Tool): void {
 }
 
 export function select(next: Selection | null): void {
+  // Picking something, even the same thing again, reopens the floating inspector of the full screen map.
+  if (next !== null) showInspector()
   if (next?.kind === selection?.kind && next?.id === selection?.id) return
   selection = next
   client.post({ type: 'select', id: next?.kind === 'bot' ? next.id : null })
