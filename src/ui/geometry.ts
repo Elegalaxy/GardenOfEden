@@ -40,6 +40,20 @@ export const PREDATOR_BODY_CELLS = 0.8
 /** How much larger a predator with a sex is drawn, and so how much larger its clickable body is. */
 export const PREDATOR_SEXED_SCALE = 1.5
 
+/** The smallest radius, in pixels, a predator is drawn with (render.ts). */
+export const PREDATOR_MIN_DRAWN_PX = 6.5
+
+/**
+ * The smallest clickable predator body, in cells, at `scale` pixels per cell: on a map wider than the standard one the fitted
+ * scale is tiny and the drawn chevron stops shrinking, so its click area does too (body to drawn size as at larger scales,
+ * 1 to 1.4). 0 (no floor) on the standard map.
+ */
+export function predatorClickFloor(world: Pick<World, 'width'>, scale: number): number {
+  return world.width <= STANDARD_WIDTH || !(scale > 0) ? 0 : PREDATOR_MIN_DRAWN_PX / 1.4 / scale
+}
+
+const STANDARD_WIDTH = 120
+
 /** A predator's drawn position: blended from where its last turn started to where it is, by `alpha` (0 to 1). */
 export function predatorPosition(node: Pick<WorldNode, 'x' | 'y' | 'hunt'>, alpha: number): { x: number; y: number } {
   const hunt = node.hunt
@@ -50,18 +64,21 @@ export function predatorPosition(node: Pick<WorldNode, 'x' | 'y' | 'hunt'>, alph
 /**
  * The smallest node whose circle contains the point (so a resource inside a crater wins); among equal sizes the
  * newest, so removing what you just placed undoes it. A predator counts only by its body (`PREDATOR_BODY_CELLS`,
- * at its drawn position for `alpha`), never by its threat ring. Rough ground is terrain, not a thing to inspect or remove, so it
+ * at its drawn position for `alpha`, and never smaller than `minBody` cells), never by its threat ring. Rough ground is terrain, not a thing to inspect or remove, so it
  * is never picked (like a den). Undefined when nothing covers the point.
  */
-export function nodeAt(world: Pick<World, 'nodes'>, x: number, y: number, alpha = 1): WorldNode | undefined {
+export function nodeAt(world: Pick<World, 'nodes'>, x: number, y: number, alpha = 1, minBody = 0): WorldNode | undefined {
   let best: WorldNode | undefined
   let bestRadius = Infinity
   for (const node of world.nodes) {
     if (node.kind === 'rough') continue
     const predator = node.kind === 'predator'
-    const radius = predator ? PREDATOR_BODY_CELLS * (node.hunt?.sex === undefined ? 1 : PREDATOR_SEXED_SCALE) : node.radius
+    const sexed = predator && node.hunt?.sex !== undefined ? PREDATOR_SEXED_SCALE : 1
+    // The size that ranks overlapping nodes is the real one; the floor only widens what a click may hit.
+    const radius = predator ? PREDATOR_BODY_CELLS * sexed : node.radius
+    const reach = predator ? Math.max(PREDATOR_BODY_CELLS, minBody) * sexed : node.radius
     const at = predator ? predatorPosition(node, alpha) : node
-    if (Math.hypot(at.x - x, at.y - y) > radius) continue
+    if (Math.hypot(at.x - x, at.y - y) > reach) continue
     if (radius <= bestRadius) {
       best = node
       bestRadius = radius
@@ -86,10 +103,10 @@ export function botAt<B extends Located>(world: { bots: readonly B[] }, x: numbe
 }
 
 /** What a click at a map position selects: a bot if one is close, else the node under it, else nothing. */
-export function pickAt(world: { bots: readonly Located[] } & Pick<World, 'nodes'>, x: number, y: number, alpha: number, reach: number): Selection | null {
+export function pickAt(world: { bots: readonly Located[] } & Pick<World, 'nodes'>, x: number, y: number, alpha: number, reach: number, minBody = 0): Selection | null {
   const bot = botAt(world, x, y, alpha, reach)
   if (bot !== undefined) return { kind: 'bot', id: bot.id }
-  const node = nodeAt(world, x, y, alpha)
+  const node = nodeAt(world, x, y, alpha, minBody)
   return node === undefined ? null : { kind: 'node', id: node.id }
 }
 

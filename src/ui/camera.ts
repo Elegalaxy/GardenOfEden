@@ -1,7 +1,8 @@
 // The map camera (F1): zoom, pan and follow, for the page only. It is never saved, never sent to the worker and
 // starts over (whole map in view, not following) on a new world, a load or a swapped client. Pure functions, no DOM.
 //
-// `zoom` 1 shows the whole map (exactly the old fitted layout); at zoom z the view shows 1/z of the map's width.
+// `zoom` 1 shows the whole map (exactly the old fitted layout); at zoom z the view shows 1/z of the map's width. The closest
+// zoom grows with the map's width (`maxZoom`), so a cell of a bigger map can be seen as large as one of the standard map.
 // `cx`, `cy` are the map point (in cells) at the middle of the view. The centre is limited so the map always fills
 // the view: no empty edge. `follow` means the view tracks the current selection (a bot or a predator); the render
 // then centres on it every frame, so the stored centre only matters once following stops.
@@ -15,8 +16,23 @@ export type Camera = { zoom: number; cx: number; cy: number; follow: boolean }
 export type CameraWorld = Pick<World, 'width' | 'height'>
 export type ViewSize = { width: number; height: number }
 
+/** The zoom steps of the standard map; `zoomSteps` adds the closer ones a wider map allows. */
 export const ZOOM_STEPS: readonly number[] = [1, 1.5, 2, 3, 4]
+const WIDE_ZOOM_STEPS: readonly number[] = [6, 8, 10, 12, 15]
+/** The closest zoom on the standard map. */
 export const MAX_ZOOM = 5
+const STANDARD_WIDTH = 120
+
+/** The closest zoom on this map: `MAX_ZOOM` up to the standard width, and in proportion to the width beyond it. */
+export function maxZoom(world: CameraWorld): number {
+  return MAX_ZOOM * Math.max(1, world.width / STANDARD_WIDTH)
+}
+
+/** The zoom steps of this map: the standard ones, and the closer ones up to its closest zoom. */
+export function zoomSteps(world: CameraWorld): readonly number[] {
+  const limit = maxZoom(world)
+  return [...ZOOM_STEPS, ...WIDE_ZOOM_STEPS.filter((step) => step <= limit)]
+}
 
 /** The whole map in view, not following. The centre is a placeholder: `clampCamera` puts it at the map's middle at zoom 1. */
 export const DEFAULT_CAMERA: Camera = { zoom: 1, cx: 0, cy: 0, follow: false }
@@ -26,9 +42,9 @@ export function isFit(camera: Camera): boolean {
   return camera.zoom <= 1
 }
 
-/** Zoom limited to 1..MAX_ZOOM; the centre limited so the view stays inside the map. */
+/** Zoom limited to 1..`maxZoom`; the centre limited so the view stays inside the map. */
 export function clampCamera(camera: Camera, world: CameraWorld): Camera {
-  const zoom = Math.min(MAX_ZOOM, Math.max(1, camera.zoom))
+  const zoom = Math.min(maxZoom(world), Math.max(1, camera.zoom))
   const halfW = world.width / (2 * zoom)
   const halfH = world.height / (2 * zoom)
   const cx = Math.min(world.width - halfW, Math.max(halfW, camera.cx))
@@ -47,7 +63,7 @@ export function fitScale(size: ViewSize, world: CameraWorld): number {
 /** Zooms to `nextZoom` keeping the map point under pixel (px, py) (relative to the view) where it is. */
 export function zoomAt(camera: Camera, world: CameraWorld, size: ViewSize, px: number, py: number, nextZoom: number): Camera {
   const fit = fitScale(size, world)
-  const zoom = Math.min(MAX_ZOOM, Math.max(1, nextZoom))
+  const zoom = Math.min(maxZoom(world), Math.max(1, nextZoom))
   const oldScale = fit * camera.zoom
   const newScale = fit * zoom
   const mapX = camera.cx + (px - size.width / 2) / oldScale
@@ -62,10 +78,11 @@ export function panBy(camera: Camera, world: CameraWorld, size: ViewSize, dxPx: 
 }
 
 /** The next zoom step in a direction (+1 in, -1 out); the current zoom when there is none. A zoom between steps goes to the nearest step beyond it. */
-export function stepZoom(camera: Camera, dir: 1 | -1): number {
-  if (dir > 0) return ZOOM_STEPS.find((step) => step > camera.zoom + 1e-9) ?? camera.zoom
-  for (let i = ZOOM_STEPS.length - 1; i >= 0; i -= 1) {
-    const step = ZOOM_STEPS[i]!
+export function stepZoom(camera: Camera, dir: 1 | -1, world: CameraWorld): number {
+  const steps = zoomSteps(world)
+  if (dir > 0) return steps.find((step) => step > camera.zoom + 1e-9) ?? camera.zoom
+  for (let i = steps.length - 1; i >= 0; i -= 1) {
+    const step = steps[i]!
     if (step < camera.zoom - 1e-9) return step
   }
   return camera.zoom
@@ -140,7 +157,7 @@ export type Point = { x: number; y: number }
 
 /**
  * Two-finger gesture (F3): the pixel distance between the two pointers sets the zoom (the ratio of the new distance to the old,
- * applied at the old midpoint, clamped to 1..MAX_ZOOM) and the midpoint's move pans the view. Points are relative to the view.
+ * applied at the old midpoint, clamped to 1..`maxZoom`) and the midpoint's move pans the view. Points are relative to the view.
  * Following ends (a manual move). A zero old distance changes nothing.
  */
 export function pinchZoom(

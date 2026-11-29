@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import type { Bot, WorldNode } from '../sim/types.ts'
 import { clampCamera } from './camera.ts'
-import { PREDATOR_BODY_CELLS, PREDATOR_SEXED_SCALE, botAt,cellAtPixel, cellCenter, findBot, nodeAt, pickAt, predatorPosition } from './geometry.ts'
+import { PREDATOR_BODY_CELLS, PREDATOR_MIN_DRAWN_PX, PREDATOR_SEXED_SCALE, botAt,cellAtPixel, cellCenter, findBot, nodeAt, pickAt, predatorClickFloor, predatorPosition } from './geometry.ts'
 import { computeLayout } from './render.ts'
 
 const world = { width: 10, height: 8 }
@@ -129,6 +129,24 @@ describe('predators', () => {
     expect(predatorPosition(w.nodes[0]!, 0.5)).toEqual({ x: 4, y: 5 })
     expect(nodeAt(w, 2, 5, 0)?.id).toBe(1)
     expect(nodeAt(w, 6, 5, 0)).toBeUndefined()
+  })
+})
+
+describe('the predator click floor on a wider map', () => {
+  it('is off on the standard map, and follows the drawn minimum on a wider one', () => {
+    expect(predatorClickFloor({ width: 120 }, 2)).toBe(0)
+    expect(predatorClickFloor({ width: 360 }, 0)).toBe(0)
+    expect(predatorClickFloor({ width: 360 }, 2)).toBeCloseTo(PREDATOR_MIN_DRAWN_PX / 1.4 / 2, 12)
+    // Zoomed in, the real body is the larger one again.
+    expect(predatorClickFloor({ width: 360 }, 20)).toBeLessThan(PREDATOR_BODY_CELLS)
+  })
+
+  it('widens only what a click hits, not which of two covered nodes wins', () => {
+    const hunt = { px: 5, py: 5, heading: 0, homeX: 5, homeY: 5, targetId: null, chase: 0, restUntil: 0, kills: 0 }
+    const w = { nodes: [{ ...node(1, 'predator', 5, 5, 4), hunt }] }
+    expect(nodeAt(w, 6.5, 5)).toBeUndefined()
+    expect(nodeAt(w, 6.5, 5, 1, 2)?.id).toBe(1)
+    expect(pickAt({ ...w, bots: [] }, 6.5, 5, 1, 1, 2)).toEqual({ kind: 'node', id: 1 })
   })
 })
 

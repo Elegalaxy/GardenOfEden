@@ -548,7 +548,7 @@ export function useCamera(): Camera {
 
 /** The + and - keys and buttons: one zoom step in or out about the middle of the view (a followed target stays in the middle). */
 export function zoomStep(dir: 1 | -1): void {
-  const next = stepZoom(camera, dir)
+  const next = stepZoom(camera, dir, view)
   if (next === camera.zoom) return
   setCamera(clampCamera({ ...camera, zoom: next }, view))
 }
@@ -887,9 +887,10 @@ export async function dispatchBatch(cmds: Command[], noun: string): Promise<Batc
 
 /**
  * What a click at map position (x, y) does for the active tool. Placements snap to the centre of the
- * clicked cell. `reach` is how far (in cells) an inspect click may miss a bot.
+ * clicked cell. `reach` is how far (in cells) an inspect click may miss a bot, `minBody` the smallest clickable predator body
+ * (cells; see `predatorClickFloor`).
  */
-export function clickMap(x: number, y: number, reach: number): void {
+export function clickMap(x: number, y: number, reach: number, minBody = 0): void {
   if (load !== null && tool !== 'inspect') {
     say(false, LOADING_REASON)
     publish()
@@ -898,7 +899,7 @@ export function clickMap(x: number, y: number, reach: number): void {
   const centre = cellCenter({ cx: Math.floor(x), cy: Math.floor(y) })
   switch (tool) {
     case 'inspect':
-      select(pickAt(view, x, y, paused ? 1 : alpha, reach))
+      select(pickAt(view, x, y, paused ? 1 : alpha, reach, minBody))
       return
     case 'resource':
     case 'water':
@@ -930,7 +931,7 @@ export function clickMap(x: number, y: number, reach: number): void {
       })
       return
     case 'remove': {
-      const target = nodeAt(view, x, y)
+      const target = nodeAt(view, x, y, 1, minBody)
       if (target === undefined) {
         say(false, 'No node here to remove. Click inside a node.')
         publish()

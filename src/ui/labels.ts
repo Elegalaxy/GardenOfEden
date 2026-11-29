@@ -5,8 +5,8 @@ import type { Bot, CommandType, DeathCause, EventKind, IntentKind, MemoryEntry, 
 import { fertilityAt } from '../sim/reproduction.ts'
 import { autoSex } from '../sim/world.ts'
 import { isElder, isYoung } from '../sim/culture.ts'
-import { FEATURES } from '../content/index.ts'
-import type { Tuning, WorldFeature } from '../sim/types.ts'
+import { FEATURES, type SizeInfo } from '../content/index.ts'
+import type { Preset, Tuning, WorldFeature } from '../sim/types.ts'
 import { traitNumber } from './traitMath.ts'
 
 export const KIND_LABEL: Record<NodeKind, string> = {
@@ -337,4 +337,38 @@ export const FERTILITY_PHASE_LABEL: Record<FertilityPhase, string> = {
   prime: 'prime',
   declining: 'declining',
   past: 'past breeding',
+}
+
+/** A map size as the picker names it: "Large · 240 x 160". */
+export function sizeLabel(size: Pick<SizeInfo, 'label' | 'width' | 'height'>): string {
+  // The dimensions never wrap apart: non-breaking spaces around the x.
+  return `${size.label} · ${size.width}\u00a0x\u00a0${size.height}`
+}
+
+/** What is not known or not good about a size: "Untested balance · slower (about 800 ticks/s top)"; empty for the standard map. */
+export function sizeCaveat(size: Pick<SizeInfo, 'tested' | 'speed'>): string {
+  const speed = size.speed === undefined ? '' : `${size.speed.word} (about ${size.speed.ticksPerSecond.toLocaleString('en-US')} ticks/s top)`
+  if (size.tested) return speed === '' ? '' : speed.charAt(0).toUpperCase() + speed.slice(1)
+  return speed === '' ? 'Untested balance' : `Untested balance · ${speed}`
+}
+
+/** The founders a new world of this preset and size starts with (the preset's bots, once per tile). */
+export function startingBots(preset: Pick<Preset, 'bots' | 'scatterBots'>, size: Pick<SizeInfo, 'k'>): number {
+  return (preset.bots.length + preset.scatterBots) * size.k * size.k
+}
+
+/** The map chip's words: what is experimental about the run, or null when nothing is. A tested size is not. */
+export function runChip(features: readonly WorldFeature[], size: Pick<SizeInfo, 'id' | 'label' | 'tested'>): { text: string; detail: string } | null {
+  const untested = size.id !== 'standard' && !size.tested
+  const text: string[] = []
+  const detail: string[] = []
+  if (features.length > 0) {
+    text.push(`Experimental · ${features.length}`)
+    detail.push(`Experimental rules on: ${featureNames(features)}`)
+  }
+  if (untested) {
+    text.push(`${size.label} map (untested)`)
+    detail.push(`${size.label} map: its balance is untested`)
+  }
+  return text.length === 0 ? null : { text: text.join(' · '), detail: detail.join('. ') }
 }

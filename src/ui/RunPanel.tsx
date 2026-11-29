@@ -3,13 +3,14 @@
 // control. If the current run holds player commands, the button first asks
 // before throwing them away. It lives in the header's Run & save menu; `onStarted` lets
 // the menu close once a new world is running.
-// Under the world choice a closed "Experimental rules" section switches on rules that are built but off in Eden
+// Under the world choice a "Map size" radio group picks the standard map or a bigger one (src/content/sizes.ts; scenarios are
+// standard only, and a size that has not passed the balance tests says so). Below that a closed "Experimental rules" section switches on rules that are built but off in Eden
 // (src/content/features.ts); it is hidden while there is none to offer.
 
 import { useId, useState } from 'react'
-import { FEATURES, presets } from '../content/index.ts'
-import type { Preset, ScriptEntry, WorldFeature } from '../sim/types.ts'
-import { featureNames } from './labels.ts'
+import { FEATURES, SIZES, findSize, presets, sizeAllowed } from '../content/index.ts'
+import type { MapSizeId, Preset, ScriptEntry, WorldFeature } from '../sim/types.ts'
+import { featureNames, sizeCaveat, sizeLabel, startingBots } from './labels.ts'
 import { DEFAULT_SEED, isValidSeed, resetWorld, useWorldStore } from './store.ts'
 
 const PLAIN_WORLDS = ['eden', 'blank']
@@ -36,6 +37,44 @@ function ScenarioInfo({ preset }: { preset: Preset | undefined }) {
         </dl>
       )}
     </div>
+  )
+}
+
+/** One radio per map size, with the founders it starts with; a scenario offers only the standard map and says why. */
+function SizePicker({ preset, value, onChange }: { preset: Preset | undefined; value: MapSizeId; onChange: (next: MapSizeId) => void }) {
+  const name = useId()
+  const reasonId = useId()
+  const scenario = preset !== undefined && SIZES.some((size) => !sizeAllowed(preset, size.id))
+  return (
+    <fieldset className="run-sizes" aria-describedby={scenario ? reasonId : undefined}>
+      <legend className="run-label">Map size</legend>
+      <div className="size-options">
+        {SIZES.map((size) => {
+          const caveat = sizeCaveat(size)
+          return (
+            <label key={size.id} className="feature-row">
+              <input
+                type="radio"
+                name={name}
+                value={size.id}
+                checked={value === size.id}
+                disabled={preset !== undefined && !sizeAllowed(preset, size.id)}
+                onChange={() => onChange(size.id)}
+              />
+              <span className="feature-text">
+                <span className="feature-label">{sizeLabel(size)}</span>
+                {preset !== undefined && <span className="feature-summary">{startingBots(preset, size)} bots at start</span>}
+                {caveat !== '' && <span className="feature-caveat">{caveat}</span>}
+              </span>
+            </label>
+          )
+        })}
+      </div>
+      {/* The line is always there, so choosing a world never moves what is below. */}
+      <p id={reasonId} className="run-hint size-reason">
+        {scenario ? 'Scenarios use the standard map.' : '\u00a0'}
+      </p>
+    </fieldset>
   )
 }
 
@@ -71,19 +110,23 @@ function FeaturePicker({ running, draft, onChange }: { running: readonly WorldFe
 }
 
 export function RunPanel({ onStarted }: { onStarted?: () => void }) {
-  const { seed, presetId, features, commandCount, load } = useWorldStore()
+  const { seed, presetId, features, size, commandCount, load } = useWorldStore()
   const [draft, setDraft] = useState(seed || DEFAULT_SEED)
   const [draftPreset, setDraftPreset] = useState(presetId)
   const [draftFeatures, setDraftFeatures] = useState<WorldFeature[]>(features)
+  const [draftSize, setDraftSize] = useState<MapSizeId>(size)
   const [confirming, setConfirming] = useState(false)
   const inputId = useId()
   const presetInputId = useId()
   const hintId = useId()
 
   const valid = isValidSeed(draft)
-  const same = draft === seed && draftPreset === presetId && draftFeatures.join() === features.join()
+  const chosen = presets.find((preset) => preset.id === draftPreset)
+  // A scenario has only the standard map; the picked size comes back with a world that allows it.
+  const startSize: MapSizeId = chosen === undefined || sizeAllowed(chosen, draftSize) ? draftSize : 'standard'
+  const same = draft === seed && draftPreset === presetId && draftFeatures.join() === features.join() && startSize === size
   const start = (): void => {
-    if (resetWorld(draft, draftPreset, draftFeatures)) {
+    if (resetWorld(draft, draftPreset, draftFeatures, startSize)) {
       setConfirming(false)
       onStarted?.()
     }
@@ -155,7 +198,15 @@ export function RunPanel({ onStarted }: { onStarted?: () => void }) {
           {same ? 'Restart this seed' : 'Start new world'}
         </button>
       </form>
-      <ScenarioInfo preset={presets.find((preset) => preset.id === draftPreset)} />
+      <ScenarioInfo preset={chosen} />
+      <SizePicker
+        preset={chosen}
+        value={startSize}
+        onChange={(next) => {
+          setDraftSize(next)
+          setConfirming(false)
+        }}
+      />
       <FeaturePicker
         running={features}
         draft={draftFeatures}
@@ -166,7 +217,7 @@ export function RunPanel({ onStarted }: { onStarted?: () => void }) {
       />
       <p id={hintId} className={valid ? 'run-hint' : 'run-hint run-hint-error'}>
         {valid
-          ? `Running ${presetId} seed "${seed}"${features.length > 0 ? ` · experimental: ${featureNames(features)}` : ''}. ${commandCount} command${commandCount === 1 ? '' : 's'} so far.`
+          ? `Running ${presetId} seed "${seed}"${size !== 'standard' ? ` · ${sizeLabel(findSize(size))} map` : ''}${features.length > 0 ? ` · experimental: ${featureNames(features)}` : ''}. ${commandCount} command${commandCount === 1 ? '' : 's'} so far.`
           : 'A seed is 1 to 32 letters, digits or dashes.'}
       </p>
       {confirming && (

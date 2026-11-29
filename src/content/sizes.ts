@@ -21,15 +21,18 @@ export type SizeInfo = {
   height: number
   /** True once the size passed both balance bars (20,000 ticks and the 60,000-tick caution bar). */
   tested: boolean
-  /** A short caveat for the picker and the harness; empty for the standard map. */
-  note: string
+  /**
+   * Roughly the fastest the sim runs a bigger map, in ticks per second (`--bench` on a desktop i7 in normal use, about what the running
+   * app reached), with the word the picker uses for it; absent for the standard map.
+   */
+  speed?: { word: 'slower' | 'slow'; ticksPerSecond: number }
 }
 
 /** Every size, smallest first. */
 export const SIZES: readonly SizeInfo[] = [
-  { id: 'standard', label: 'Standard', k: 1, width: 120, height: 80, tested: true, note: '' },
-  { id: 'large', label: 'Large', k: 2, width: 240, height: 160, tested: false, note: 'Untested balance' },
-  { id: 'huge', label: 'Huge', k: 3, width: 360, height: 240, tested: false, note: 'Untested balance, slow' },
+  { id: 'standard', label: 'Standard', k: 1, width: 120, height: 80, tested: true },
+  { id: 'large', label: 'Large', k: 2, width: 240, height: 160, tested: false, speed: { word: 'slower', ticksPerSecond: 500 } },
+  { id: 'huge', label: 'Huge', k: 3, width: 360, height: 240, tested: false, speed: { word: 'slow', ticksPerSecond: 200 } },
 ]
 
 export function isMapSizeId(value: unknown): value is MapSizeId {

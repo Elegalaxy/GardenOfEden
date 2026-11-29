@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
 
 import type { DeathCause, EventKind, IntentKind, NodeKind } from '../sim/types.ts'
-import { CAUSE_LABEL, illnessLabel, CAUSE_SENTENCE, EVENT_LABEL, EVENT_LETTER, INTENT_LABEL, KIND_LABEL, KIND_LETTER, causeSentence, chordWidth, commandLetter, commandName, eventSubject, fertilityLabel, fitLabel, inbreedingLabel, featureNames, inbredBirthsLabel, intentLabel, memoryFlags, resistanceSummary, resistanceText, roughGroundNote, teachingStage, toxicText, memoryCapacity, predatorActivity, sightText } from './labels.ts'
-import { tuning } from '../content/index.ts'
+import { CAUSE_LABEL, illnessLabel, CAUSE_SENTENCE, EVENT_LABEL, EVENT_LETTER, INTENT_LABEL, KIND_LABEL, KIND_LETTER, causeSentence, chordWidth, commandLetter, commandName, eventSubject, fertilityLabel, fitLabel, inbreedingLabel, featureNames, inbredBirthsLabel, intentLabel, memoryFlags, resistanceSummary, resistanceText, roughGroundNote, teachingStage, toxicText, memoryCapacity, predatorActivity, sightText, runChip, sizeCaveat, sizeLabel, startingBots } from './labels.ts'
+import { edenPreset, findSize, tuning } from '../content/index.ts'
 import { NODE_LETTER } from './render.ts'
 
 const KINDS: NodeKind[] = ['resource', 'danger', 'shelter', 'ruin', 'water', 'predator']
@@ -232,6 +232,28 @@ describe('rough ground wording', () => {
   it('words the speeds from the numbers', () => {
     expect(roughGroundNote({ botSpeedMult: 0.7, predatorSpeedMult: 0.7, wanderOnly: true })).toBe('wandering bots and predators walk at 70%')
     expect(roughGroundNote({ botSpeedMult: 0.5, predatorSpeedMult: 0.6, wanderOnly: false })).toBe('bots walk at 50%, predators at 60%')
+  })
+})
+
+describe('map sizes', () => {
+  it('names a size with its cells and counts its founders', () => {
+    expect(sizeLabel(findSize('large'))).toBe('Large · 240\u00a0x\u00a0160')
+    expect(startingBots(edenPreset, findSize('standard'))).toBe(62)
+    expect(startingBots(edenPreset, findSize('huge'))).toBe(558)
+  })
+
+  it('says what is untested and how fast a bigger map runs, and nothing for the standard one', () => {
+    expect(sizeCaveat(findSize('standard'))).toBe('')
+    expect(sizeCaveat({ tested: false, speed: { word: 'slow', ticksPerSecond: 300 } })).toBe('Untested balance · slow (about 300 ticks/s top)')
+    expect(sizeCaveat({ tested: true, speed: { word: 'slower', ticksPerSecond: 800 } })).toBe('Slower (about 800 ticks/s top)')
+  })
+
+  it('puts a chip on the map only for experimental rules or an untested size', () => {
+    expect(runChip([], findSize('standard'))).toBeNull()
+    expect(runChip([], { id: 'large', label: 'Large', tested: true })).toBeNull()
+    expect(runChip([], { id: 'large', label: 'Large', tested: false })).toEqual({ text: 'Large map (untested)', detail: 'Large map: its balance is untested' })
+    expect(runChip(['poison'], findSize('standard'))).toEqual({ text: 'Experimental · 1', detail: 'Experimental rules on: Toxic food' })
+    expect(runChip(['poison'], { id: 'huge', label: 'Huge', tested: false })?.text).toBe('Experimental · 1 · Huge map (untested)')
   })
 })
 

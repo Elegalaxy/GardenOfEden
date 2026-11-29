@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { DEFAULT_CAMERA, MAX_ZOOM, ZOOM_STEPS, clampCamera, effectiveCamera, ensureVisible, followPosition, minimapSize, minimapToMap, panBy, pinchZoom, stepZoom, viewKeyAction, viewportRect, zoomAt } from './camera.ts'
+import { DEFAULT_CAMERA, MAX_ZOOM, ZOOM_STEPS, clampCamera, effectiveCamera, ensureVisible, followPosition, maxZoom, minimapSize, minimapToMap, panBy, pinchZoom, stepZoom, viewKeyAction, viewportRect, zoomAt, zoomSteps } from './camera.ts'
 import type { Camera } from './camera.ts'
 import { cellAtPixel } from './geometry.ts'
 import { computeLayout } from './render.ts'
@@ -99,15 +99,44 @@ describe('stepZoom', () => {
     let camera = at(1, 24, 16)
     const seen = [camera.zoom]
     for (let i = 0; i < 6; i += 1) {
-      camera = { ...camera, zoom: stepZoom(camera, 1) }
+      camera = { ...camera, zoom: stepZoom(camera, 1, world) }
       seen.push(camera.zoom)
     }
     expect(seen).toEqual([1, 1.5, 2, 3, 4, 4, 4])
     expect(ZOOM_STEPS).toEqual([1, 1.5, 2, 3, 4])
-    expect(stepZoom(at(4, 24, 16), -1)).toBe(3)
-    expect(stepZoom(at(1, 24, 16), -1)).toBe(1)
-    expect(stepZoom(at(2.4, 24, 16), 1)).toBe(3)
-    expect(stepZoom(at(2.4, 24, 16), -1)).toBe(2)
+    expect(stepZoom(at(4, 24, 16), -1, world)).toBe(3)
+    expect(stepZoom(at(1, 24, 16), -1, world)).toBe(1)
+    expect(stepZoom(at(2.4, 24, 16), 1, world)).toBe(3)
+    expect(stepZoom(at(2.4, 24, 16), -1, world)).toBe(2)
+  })
+})
+
+describe('a wider map', () => {
+  const standard = { width: 120, height: 80 }
+  const large = { width: 240, height: 160 }
+  const huge = { width: 360, height: 240 }
+
+  it('keeps the closest zoom and the steps of the standard map', () => {
+    expect(maxZoom(standard)).toBe(MAX_ZOOM)
+    expect(maxZoom(world)).toBe(MAX_ZOOM)
+    expect(zoomSteps(standard)).toEqual(ZOOM_STEPS)
+  })
+
+  it('zooms closer in proportion to its width, with the added steps up to that', () => {
+    expect([maxZoom(large), maxZoom(huge)]).toEqual([10, 15])
+    expect(zoomSteps(large)).toEqual([1, 1.5, 2, 3, 4, 6, 8, 10])
+    expect(zoomSteps(huge)).toEqual([1, 1.5, 2, 3, 4, 6, 8, 10, 12, 15])
+  })
+
+  it('clamps, steps, zooms and pinches up to that limit', () => {
+    expect(clampCamera(at(99, 100, 100), huge).zoom).toBe(15)
+    expect(zoomAt(at(8, 100, 100), large, size, 10, 10, 50).zoom).toBe(10)
+    expect(stepZoom(at(4, 100, 100), 1, large)).toBe(6)
+    expect(stepZoom(at(10, 100, 100), 1, large)).toBe(10)
+    expect(stepZoom(at(15, 100, 100), -1, huge)).toBe(12)
+    const pair = [{ x: 450, y: 300 }, { x: 470, y: 300 }] as const
+    const wide = [{ x: 100, y: 300 }, { x: 800, y: 300 }] as const
+    expect(pinchZoom(at(3, 100, 100), huge, size, pair, wide).zoom).toBe(15)
   })
 })
 

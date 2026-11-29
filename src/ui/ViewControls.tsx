@@ -4,7 +4,7 @@
 // but is hidden while the whole map is in view, so the row never changes size. The camera is a page setting (store.ts).
 
 import { useEffect } from 'react'
-import { MAX_ZOOM, followPosition, viewKeyAction } from './camera.ts'
+import { followPosition, maxZoom, viewKeyAction } from './camera.ts'
 import { highlightsOf } from './highlights.ts'
 import { fitCamera, nextHighlight, toggleFollow, toggleTour, useCamera, useTour, useWorldStore, zoomStep } from './store.ts'
 import { isTypingTarget } from './typing.ts'
@@ -17,6 +17,7 @@ export function ViewControls() {
   const { world, selection, alpha } = useWorldStore()
   const followable = followPosition(world, selection, alpha) !== null
   const zoomed = camera.zoom > 1
+  const closest = camera.zoom >= maxZoom(world)
   const hasHighlight = highlightsOf(world.log, world.commands).length > 0
 
   useEffect(() => {
@@ -54,8 +55,8 @@ export function ViewControls() {
         className="secondary view-button"
         aria-label="Zoom in"
         aria-keyshortcuts="+"
-        title={camera.zoom >= MAX_ZOOM ? 'Zoom in (+): already at the closest zoom' : 'Zoom in (+). Ctrl and the mouse wheel zoom at the pointer; drag to pan.'}
-        disabled={camera.zoom >= MAX_ZOOM}
+        title={closest ? 'Zoom in (+): already at the closest zoom' : 'Zoom in (+). Ctrl and the mouse wheel zoom at the pointer; drag to pan.'}
+        disabled={closest}
         onClick={() => zoomStep(1)}
       >
         +

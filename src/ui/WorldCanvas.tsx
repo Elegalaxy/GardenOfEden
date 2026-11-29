@@ -24,7 +24,7 @@ import type { Command } from '../sim/types.ts'
 import { effectSummary, eventInfo, formatTicks } from './eventInfo.ts'
 import { effectiveCamera, ensureVisible, followPosition, panBy, pinchZoom, zoomAt } from './camera.ts'
 import type { Point } from './camera.ts'
-import { cellAtPixel, cellCenter, nodeAt, pickAt } from './geometry.ts'
+import { cellAtPixel, cellCenter, nodeAt, pickAt, predatorClickFloor } from './geometry.ts'
 import type { Cell } from './geometry.ts'
 import { toolInfo } from './tools.ts'
 import type { Tool } from './tools.ts'
@@ -100,6 +100,7 @@ export function WorldCanvas({ children }: { children?: ReactNode }) {
   // Touch pointers down while zoomed in (F3): two of them make a pinch.
   const touches = useRef(new Map<number, Point>())
   const reachCells = layout === null ? BOT_REACH_CELLS : Math.max(BOT_REACH_CELLS, BOT_REACH_PIXELS / layout.scale)
+  const minBody = layout === null ? 0 : predatorClickFloor(world, layout.scale)
 
   // What is under the hover/cursor cell, and what a placement there would do.
   let hover: Overlay['hover'] = null
@@ -107,9 +108,9 @@ export function WorldCanvas({ children }: { children?: ReactNode }) {
   if (cell !== null) {
     const { x, y } = cellCenter(cell)
     if (tool === 'inspect') {
-      hover = pickAt(world, x, y, alpha, reachCells)
+      hover = pickAt(world, x, y, alpha, reachCells, minBody)
     } else if (tool === 'remove') {
-      const node = nodeAt(world, x, y)
+      const node = nodeAt(world, x, y, 1, minBody)
       hover = node === undefined ? null : { kind: 'node', id: node.id }
     } else {
       const cmd = placementAt(tool, cell)
@@ -282,7 +283,7 @@ export function WorldCanvas({ children }: { children?: ReactNode }) {
           const hit = cellAtPixel(layout, world, px, py)
           if (hit === null) return
           setCell(hit)
-          clickMap((px - layout.offsetX) / layout.scale, (py - layout.offsetY) / layout.scale, reachCells)
+          clickMap((px - layout.offsetX) / layout.scale, (py - layout.offsetY) / layout.scale, reachCells, minBody)
         }}
         onKeyDown={(event) => {
           if (event.altKey || event.ctrlKey || event.metaKey) return
@@ -305,7 +306,7 @@ export function WorldCanvas({ children }: { children?: ReactNode }) {
               if (cell === null) moveCursor(0, 0)
               else {
                 const centre = cellCenter(cell)
-                clickMap(centre.x, centre.y, reachCells)
+                clickMap(centre.x, centre.y, reachCells, minBody)
               }
               break
             default:
