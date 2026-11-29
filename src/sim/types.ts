@@ -15,6 +15,9 @@ export type RngStreamName = (typeof RNG_STREAM_NAMES)[number]
  */
 export type WorldFeature = 'poison' | 'terrain' | 'culture' | 'predatorSexes' | 'resistance'
 
+/** The map size a new world may pick. The sim never reads this type: content turns it into rules and a preset (src/content/sizes.ts). */
+export type MapSizeId = 'standard' | 'large' | 'huge'
+
 /**
  * One named random stream.
  *

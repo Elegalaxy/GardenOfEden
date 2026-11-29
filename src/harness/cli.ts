@@ -34,11 +34,15 @@
 // `--feature poison[,terrain]` (repeatable, either form) switches experimental world rules on (src/content/features.ts: poison, terrain,
 // culture, predatorSexes, resistance), with their own settings and, for terrain, their own rough discs. Applied after the other switches and
 // before `--set`, so a `--set` wins over a feature.
+// `--size standard|large|huge` runs on a bigger map (src/content/sizes.ts; standard, the default, changes nothing; scenarios are standard
+// only). Applied after `--feature` and before `--set`.
+// `--bench` times the sim (bench.ts): per seed the mean bots, predators and nodes, ticks per second, ms per tick and the world's JSON size,
+// over `--ticks` (default 2000) after `--warmup` (default 5000) for `--seeds` (default a,b,c).
 // `--event drought@3000` (repeatable) applies a world event at a tick in either
 // form (see script.ts: `plague@6000:48,32`, `meteor@5000:30,20`, `outbreak@4000:48,32`).
 // Same arguments always print the same output.
 
-import { FEATURES, findPreset, presetWithFeatures, presets, rules, rulesWithFeatures } from '../content/index.ts'
+import { FEATURES, SIZES, findPreset, isMapSizeId, presetForSize, presetWithFeatures, presets, rules, rulesForSize, rulesWithFeatures } from '../content/index.ts'
 import { checkEcology, checkPredatorHarm, checkPrey } from '../sim/predators.ts'
 import { checkPerception } from '../sim/perception.ts'
 import { checkMateChoice } from '../sim/kin.ts'
@@ -53,11 +57,12 @@ import { stateHash } from '../sim/hash.ts'
 import { step } from '../sim/step.ts'
 import { meanTraits } from '../sim/traits.ts'
 import { createWorld, totalDeaths, totalFood, totalRuinFood } from '../sim/world.ts'
-import type { Rules, World, WorldFeature } from '../sim/types.ts'
+import type { MapSizeId, Preset, Rules, World, WorldFeature } from '../sim/types.ts'
 import { EVENT_USAGE, makeScript, parseEventSpec } from './script.ts'
 import type { ScriptedCommand } from './script.ts'
 import { parseOverride, withOverrides } from './overrides.ts'
 import type { Override } from './overrides.ts'
+import { benchSeed, formatBench } from './bench.ts'
 import { CAUTION_BAR_SEEDS, CAUTION_BAR_TICKS, cautionRow, formatCautionBar, judgeCautionBar } from './cautionBar.ts'
 import { formatSurvey, withPredatorSexes, meanParentAge, parentAgeCell, ruinShareCell, surveySeed, traitCell, withoutCone, withoutCulture, withoutDisease, withoutEcology, withoutFamily, withoutMateChoice, withoutPoison, withoutPredatorHarm, withoutPredatorSexes, withoutPrey, withoutResistance, withoutSeasons, withoutSex, withoutTerrain } from './survey.ts'
 
@@ -77,6 +82,8 @@ const USAGE = [
   '       npm run sim -- --caution-bar [--seeds <list>] [--ticks <n>] [--preset <id>] [--set ...] (the 60k caution bar: default seeds a..t, 60000 ticks; prints PASS or FAIL, exit code 1 on FAIL)',
   '       and --set path.to.setting=value (repeatable: replace one existing tuning number or boolean for this run)',
   `       and --feature <id[,id]> (repeatable: experimental world rules, applied before --set): ${FEATURES.map((feature) => feature.id).join(', ')}`,
+  '       and --size standard|large|huge (map size; applied after --feature, before --set; scenarios are standard only)',
+  '       npm run sim -- --bench [--size <size>] [--seeds <list>] [--warmup <n>] [--ticks <n>] (timing: ticks/s, ms/tick, world JSON size)',
   `       presets: ${presets.map((preset) => preset.id).join(', ')}`,
 ].join('\n')
 const SEED_PATTERN = /^[A-Za-z0-9-]{1,32}$/
@@ -84,11 +91,16 @@ const TICKS_MAX = 1_000_000
 const DEFAULT_PRESET = 'eden'
 const DEFAULT_EVERY = 500
 const DEFAULT_WARMUP = 1000
+const BENCH_SEEDS = ['a', 'b', 'c']
+const BENCH_WARMUP = 5000
+const BENCH_TICKS = 2000
 
 type Options = {
   seeds: string[]
   survey: boolean
   cautionBar: boolean
+  bench: boolean
+  size: MapSizeId
   ticks: number
   preset: string
   every: number
@@ -126,7 +138,9 @@ function parseArgs(argv: string[]): Options {
   let seeds: string[] | undefined
   let survey = false
   let cautionBar = false
-  let warmup = DEFAULT_WARMUP
+  let bench = false
+  let size: MapSizeId = 'standard'
+  let warmup: number | undefined
   let ticks: number | undefined
   let preset = DEFAULT_PRESET
   let every = DEFAULT_EVERY
@@ -204,6 +218,12 @@ function parseArgs(argv: string[]): Options {
       // R: the map's 60k caution bar (cautionBar.ts); no value, seeds and ticks default to the official a..t and 60,000.
       cautionBar = true
       i -= 1
+    } else if (flag === '--bench') {
+      bench = true
+      i -= 1
+    } else if (flag === '--size') {
+      if (value === undefined || !isMapSizeId(value)) throw new Error(`--size must be one of: ${SIZES.map((s) => s.id).join(', ')}`)
+      size = value
     } else if (flag === '--feature') {
       for (const id of (value ?? '').split(',')) {
         if (!FEATURES.some((feature) => feature.id === id)) {
@@ -247,10 +267,17 @@ function parseArgs(argv: string[]): Options {
     ticks ??= CAUTION_BAR_TICKS
     survey = true
   }
+  if (bench) {
+    if (cautionBar) throw new Error('--bench and --caution-bar cannot be combined')
+    seeds ??= BENCH_SEEDS
+    ticks ??= BENCH_TICKS
+    warmup ??= BENCH_WARMUP
+  }
+  warmup ??= DEFAULT_WARMUP
   if (seeds === undefined) throw new Error('--seed or --seeds is required')
   if (ticks === undefined) throw new Error('--ticks is required')
   const features = FEATURES.map((feature) => feature.id).filter((id) => wanted.has(id))
-  return { seeds, survey, cautionBar, ticks, preset, every, warmup, noFamily, asexual, noSeasons, noCone, staticPredators, noPrey, noPoison, noTerrain, noPredatorHarm, noMateChoice, noDisease, noCulture, noResistance, predatorSexes, noPredatorSexes, features, overrides, script }
+  return { seeds, survey, cautionBar, bench, size, ticks, preset, every, warmup, noFamily, asexual, noSeasons, noCone, staticPredators, noPrey, noPoison, noTerrain, noPredatorHarm, noMateChoice, noDisease, noCulture, noResistance, predatorSexes, noPredatorSexes, features, overrides, script }
 }
 
 function row(world: World): string {
@@ -304,7 +331,6 @@ function main(argv: string[]): void {
   }
   const basePreset = findPreset(options.preset)
   if (basePreset === undefined) return
-  const preset = presetWithFeatures(basePreset, options.features)
   const familyRules = options.noFamily ? withoutFamily(rules) : rules
   const sexRules = options.asexual ? withoutSex(familyRules) : familyRules
   const seasonRules = options.noSeasons ? withoutSeasons(sexRules) : sexRules
@@ -320,9 +346,12 @@ function main(argv: string[]): void {
   const resistRules = options.noResistance ? withoutResistance(cultureRules) : cultureRules
   const sexesRules = options.noPredatorSexes ? withoutPredatorSexes(resistRules) : options.predatorSexes ? withPredatorSexes(resistRules) : resistRules
   const featuredRules = rulesWithFeatures(sexesRules, options.features)
+  const sizedRules = rulesForSize(featuredRules, options.size)
   let active: Rules
+  let preset: Preset
   try {
-    active = withOverrides(featuredRules, options.overrides)
+    preset = presetForSize(presetWithFeatures(basePreset, options.features), options.size)
+    active = withOverrides(sizedRules, options.overrides)
     checkSeasons(active.tuning.seasons)
     if (active.tuning.predator.ecology.enabled) checkEcology(active.tuning.predator.ecology)
     if (active.tuning.predator.ecology.enabled && active.tuning.predator.prey.enabled) checkPrey(active.tuning.predator.prey, active.tuning.predator.maxCount)
@@ -340,7 +369,12 @@ function main(argv: string[]): void {
     process.exitCode = 1
     return
   }
-  const flags = `${options.noFamily ? ' no-family' : ''}${options.asexual ? ' asexual' : ''}${options.noSeasons ? ' no-seasons' : ''}${options.noCone ? ' no-cone' : ''}${options.staticPredators ? ' static-predators' : ''}${options.noPrey ? ' no-prey' : ''}${options.noPoison ? ' no-poison' : ''}${options.noTerrain ? ' no-terrain' : ''}${options.noPredatorHarm ? ' no-predator-harm' : ''}${options.noMateChoice ? ' no-mate-choice' : ''}${options.noDisease ? ' no-disease' : ''}${options.noCulture ? ' no-culture' : ''}${options.noResistance ? ' no-resistance' : ''}${options.predatorSexes ? ' predator-sexes' : ''}${options.noPredatorSexes ? ' no-predator-sexes' : ''}${options.features.length > 0 ? ' feature ' + options.features.join(',') : ''}${options.overrides.map((o) => ' set ' + o.path.join('.') + '=' + o.value).join('')}`
+  const flags = `${options.noFamily ? ' no-family' : ''}${options.asexual ? ' asexual' : ''}${options.noSeasons ? ' no-seasons' : ''}${options.noCone ? ' no-cone' : ''}${options.staticPredators ? ' static-predators' : ''}${options.noPrey ? ' no-prey' : ''}${options.noPoison ? ' no-poison' : ''}${options.noTerrain ? ' no-terrain' : ''}${options.noPredatorHarm ? ' no-predator-harm' : ''}${options.noMateChoice ? ' no-mate-choice' : ''}${options.noDisease ? ' no-disease' : ''}${options.noCulture ? ' no-culture' : ''}${options.noResistance ? ' no-resistance' : ''}${options.predatorSexes ? ' predator-sexes' : ''}${options.noPredatorSexes ? ' no-predator-sexes' : ''}${options.features.length > 0 ? ' feature ' + options.features.join(',') : ''}${options.size !== 'standard' ? ' size ' + options.size : ''}${options.overrides.map((o) => ' set ' + o.path.join('.') + '=' + o.value).join('')}`
+  if (options.bench) {
+    console.log(`bench preset=${options.preset} map=${preset.width}x${preset.height} ticks=${options.ticks} warmup=${options.warmup}${flags}`)
+    console.log(formatBench(options.seeds.map((seed) => benchSeed(seed, preset, active, options.warmup, options.ticks, options.script))))
+    return
+  }
   if (options.survey) {
     console.log(`preset=${options.preset} ticks=${options.ticks} warmup=${options.warmup}${flags}`)
     console.log(foundersLine(active))
