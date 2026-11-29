@@ -9,6 +9,8 @@
 // and `regrow` multiplies the two. A predator (M21a) bites a bot outside
 // every shelter that stands within `predator.biteRange` of its centre while it is not resting; pass the
 // tuning to `exposureAt` to count it (without, predators are ignored). With predator ecology on (E1) only a hungry one bites.
+// `step` passes `exposureAt` a node index (spatial.ts) so that only the nodes near the spot are looked at, with the same
+// tests in the same order.
 // Toxic food (T1, poison.ts): `eat` returns the health dose of the bite (take x the node's `toxin`, 0 for a clean node), counts the units in
 // `eaten.toxic` and makes the bot remember the node as toxic; the energy gained is the same as for clean food.
 
@@ -16,6 +18,8 @@ import { hypot } from './exactMath.ts'
 import { isHungry } from './predators.ts'
 import { learnToxic } from './poison.ts'
 import { seasonAt } from './seasons.ts'
+import { nodesNear } from './spatial.ts'
+import type { NodeIndex } from './spatial.ts'
 import type { Bot, Tuning, World, WorldNode } from './types.ts'
 
 /** What one spot on the map does to a bot this tick. */
@@ -36,11 +40,14 @@ export type Exposure = {
   shelterId: number | null
 }
 
-export function exposureAt(world: World, x: number, y: number, tuning: Pick<Tuning, 'predator'> | null = null): Exposure {
+export function exposureAt(world: World, x: number, y: number, tuning: Pick<Tuning, 'predator'> | null = null, index?: NodeIndex): Exposure {
   const exposure: Exposure = { damage: 0, plague: 0, predator: 0, predatorId: null, heal: 0, drainMult: 1, shelterId: null }
   let shelterDistance = Infinity
   const biters: WorldNode[] = []
-  for (const node of world.nodes) {
+  // A node counts only within its radius, a predator only within the bite range.
+  const candidates =
+    index === undefined ? world.nodes : nodesNear(index, x, y, Math.max(index.maxRadius, tuning?.predator.biteRange ?? 0) + 1)
+  for (const node of candidates) {
     if (node.kind === 'predator') {
       const hunt = node.hunt
       if (tuning !== null && hunt !== null && world.tick > hunt.restUntil && isHungry(hunt, tuning) && hypot(x - node.x, y - node.y) <= tuning.predator.biteRange) {

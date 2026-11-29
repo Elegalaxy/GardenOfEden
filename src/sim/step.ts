@@ -48,6 +48,7 @@ import { creditKill, movePredators, predatorLife } from './predators.ts'
 import { conceive, meetsReproductionNeeds, pairMates, spawnChildren } from './reproduction.ts'
 import type { Conception } from './reproduction.ts'
 import { decayRuins, leaveRuin } from './ruins.ts'
+import { buildNodeIndex } from './spatial.ts'
 import { roughNodes } from './terrain.ts'
 import type { Bot, Rules, World, WorldNode } from './types.ts'
 import { applyScript } from './scenario.ts'
@@ -60,6 +61,8 @@ export function step(world: World, rules: Rules): void {
   // Rough ground (R1): one list per tick for every mover; null with terrain off, so no step is ever multiplied.
   const rough = tuning.terrain.enabled ? roughNodes(world) : null
   movePredators(world, rules, rough)
+  // Built after the predators have moved: no node moves again before the bot loop ends (spatial.ts). A speed-up only.
+  const nodeIndex = buildNodeIndex(world.nodes)
 
   const live = new Set<number>()
   const nodesById = new Map<number, WorldNode>()
@@ -77,12 +80,12 @@ export function step(world: World, rules: Rules): void {
   // Ready females as the tick starts, for the males that look for one (mating.ts).
   const mates = sexual ? buildMateIndex(world.bots, tuning) : null
   for (const bot of world.bots) {
-    const sensed = perceive(world, bot, tuning)
+    const sensed = perceive(world, bot, tuning, nodeIndex)
     remember(world, bot, sensed, tuning, live)
     decide(world, bot, tuning, mates)
     intake.poison = 0
     const moved = act(world, bot, rules, nodesById, intake, rough)
-    const exposure = exposureAt(world, bot.x, bot.y, tuning)
+    const exposure = exposureAt(world, bot.x, bot.y, tuning, nodeIndex)
     // Disease (D1): a sick bot's drain is one more health damage, counted like the poison dose (0 for everyone with no illness key).
     const sickness = bot.illness === undefined ? 0 : sickDamage(bot, tuning, world.resistance)
     metabolise(bot, moved, exposure, tuning, intake.poison, sickness)

@@ -29,10 +29,15 @@
 // Toxic food (T1, poison.ts): a bot that ate from a toxic node remembers it as `toxic` (the flag survives every refresh), and `chooseFood`
 // skips such an entry unless the bot is brave, the same bargain as food inside a remembered danger.
 //
+// `step` passes `perceive` a node index (spatial.ts) so that only the nodes near the bot are looked at. The tests are the same
+// and the candidates come in `world.nodes` order, so the result is the same as without one.
+//
 // Since M10 a bot's memory can also hold sightings copied from its parent or child (family.ts);
 // `learnedFrom` names the source, and seeing the node itself clears it.
 
 import { cos, hypot, sin } from './exactMath.ts'
+import { nodesNear } from './spatial.ts'
+import type { NodeIndex } from './spatial.ts'
 import type { Bot, MemoryEntry, NodeKind, Tuning, World, WorldNode } from './types.ts'
 
 export function distance(ax: number, ay: number, bx: number, by: number): number {
@@ -66,11 +71,12 @@ export function checkPerception(cone: Tuning['perception']['cone']): void {
 }
 
 /** Nodes whose edge is inside the bot's sense radius, in id order (with the V1 cone on: inside its cone, see the header). */
-export function perceive(world: World, bot: Bot, tuning?: Pick<Tuning, 'perception'>): WorldNode[] {
+export function perceive(world: World, bot: Bot, tuning?: Pick<Tuning, 'perception'>, index?: NodeIndex): WorldNode[] {
   const sensed: WorldNode[] = []
   const cone = tuning?.perception.cone
   if (cone === undefined || !cone.enabled) {
-    for (const node of world.nodes) {
+    const candidates = index === undefined ? world.nodes : nodesNear(index, bot.x, bot.y, bot.traits.senseRadius + index.maxRadius + 1)
+    for (const node of candidates) {
       if (node.kind === 'rough') continue // rough ground (R1) is felt, never seen
       const d = distance(bot.x, bot.y, node.x, node.y)
       if ((node.kind === 'predator' ? d : d - node.radius) <= bot.traits.senseRadius) sensed.push(node)
@@ -86,7 +92,9 @@ export function perceive(world: World, bot: Bot, tuning?: Pick<Tuning, 'percepti
   const spread = botFront - botRear
   const bx = bot.x
   const by = bot.y
-  for (const node of world.nodes) {
+  // Nothing beyond `reachFront` (edge, or centre for a predator) passes the test below, tracking included.
+  const candidates = index === undefined ? world.nodes : nodesNear(index, bx, by, Math.max(reachMax, reachFront) + index.maxRadius + 1)
+  for (const node of candidates) {
     if (node.kind === 'rough') continue
     const dx = node.x - bx
     const dy = node.y - by
