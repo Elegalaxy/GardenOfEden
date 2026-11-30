@@ -90,6 +90,7 @@ describe('a bigger size', () => {
     expect(large.tuning.terrain.maxCount).toBe(t.terrain.maxCount * 4)
     expect(large.tuning.lineage).toEqual({ maxRecords: t.lineage.maxRecords * 4, pruneTo: t.lineage.pruneTo * 4 })
     expect(large.tuning.logCap).toBe(t.logCap * 4)
+    expect(large.tuning.poison.toxicCount).toBe(t.poison.toxicCount * 4)
     expect(large.tuning.population.cap).toBe(t.population.cap)
     expect(large.tuning.events).toEqual(t.events)
     expect(large.tuning.predator.sexes).toEqual(t.predator.sexes)
@@ -105,6 +106,14 @@ describe('a bigger size', () => {
     const active = runRules(FEATURES.map((feature) => feature.id), 'large')
     expect(active.tuning.terrain.enabled).toBe(true)
     expect(active.tuning.terrain.maxCount).toBe(96)
+  })
+
+  it('keeps toxic food as common per area on a bigger map', () => {
+    const base = runRules(['poison'], 'standard').tuning.poison.toxicCount
+    for (const [size, area] of [['large', 4], ['huge', 9]] as const) {
+      const world = createWorld('a', runPreset(edenPreset, ['poison'], size), runRules(['poison'], size))
+      expect(world.nodes.filter((node) => node.toxin !== undefined)).toHaveLength(base * area)
+    }
   })
 
   it('is deterministic', () => {

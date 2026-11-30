@@ -1,7 +1,7 @@
 // Map sizes a new world may pick. `standard` is the shipped 120 x 80 map and changes nothing at all: the very same preset
 // and rules objects come back, so hashes and save text are unchanged. A bigger size lays the preset out as k x k tiles of
 // itself (fixed nodes, bots and rough discs copied per tile, scattered counts and founders times k^2), so the Eden
-// densities hold, and scales the map-wide absolute limits by k^2. Radii, ranges, `events.maxActive` / `maxCraters`,
+// densities hold, and scales the map-wide absolute limits and the number of toxic food nodes by k^2. Radii, ranges, `events.maxActive` / `maxCraters`,
 // `population.cap` and `predator.sexes.mateRange` stay. Scenarios (presets with a script) are standard only.
 //
 // A saved world stores only the size id, so changing any number here changes the hashes of saved bigger worlds: bump
@@ -95,6 +95,7 @@ export function rulesForSize(rules: Rules, size: MapSizeId): Rules {
   tuning.lineage.maxRecords *= area
   tuning.lineage.pruneTo *= area
   tuning.logCap *= area
+  tuning.poison.toxicCount *= area
   return copy
 }
 
