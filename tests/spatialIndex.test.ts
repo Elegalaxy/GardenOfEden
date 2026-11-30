@@ -104,7 +104,10 @@ describe('hashes recorded before the index', () => {
   }
 
   it('large seed a at 6,000 ticks', () => {
-    expect(run(runPreset(edenPreset, [], 'large'), runRules([], 'large'), 6000)).toBe('ee747cb703372c7c')
+    // The pin predates the shorter predator leave wait of bigger maps (SIM_VERSION 18), so it runs with the wait of that time.
+    const active = structuredClone(runRules([], 'large'))
+    active.tuning.predator.prey.leaveAfter = rules.tuning.predator.prey.leaveAfter
+    expect(run(runPreset(edenPreset, [], 'large'), active, 6000)).toBe('ee747cb703372c7c')
   }, 300_000)
 
   it('eden seed a at 20,000 ticks, with and without the cone and on rough ground', () => {

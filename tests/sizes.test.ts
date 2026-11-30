@@ -91,6 +91,8 @@ describe('a bigger size', () => {
     expect(large.tuning.lineage).toEqual({ maxRecords: t.lineage.maxRecords * 4, pruneTo: t.lineage.pruneTo * 4 })
     expect(large.tuning.logCap).toBe(t.logCap * 4)
     expect(large.tuning.poison.toxicCount).toBe(t.poison.toxicCount * 4)
+    expect(large.tuning.predator.prey).toEqual({ ...t.predator.prey, leaveAfter: 125 })
+    expect(rulesForSize(rules, 'huge').tuning.predator.prey.leaveAfter).toBe(56)
     expect(large.tuning.population.cap).toBe(t.population.cap)
     expect(large.tuning.events).toEqual(t.events)
     expect(large.tuning.predator.sexes).toEqual(t.predator.sexes)
