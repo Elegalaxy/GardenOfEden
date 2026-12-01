@@ -6,7 +6,7 @@
 // (final, min and max population after the warmup, births, deaths by cause).
 // Both print the mean of each trait over the living bots (sense, caution,
 // reproAt, metab), after a line with the founders' values.
-// `--caution-bar` runs the survey for the seeds a..t at 60,000 ticks (or `--seeds` / `--ticks`) and prints per-seed final population and caution plus a PASS or FAIL against the map's caution bar (cautionBar.ts); exit code 1 on FAIL.
+// `--caution-bar` runs the survey for the seeds a..t at 60,000 ticks (or `--seeds` / `--ticks`) and prints per-seed final population and caution plus a PASS or FAIL against the map's caution bar (cautionBar.ts); exit code 1 on FAIL. With `--size large|huge` the default is 40 seeds, run on the size and on standard, and the size is judged against standard.
 // `learned` counts memory entries bots took from a parent or child (M10); the last two columns are the
 // lineage records kept and the ones pruned so far (M11);
 // `pAge` (M16) is the mean parent age at a birth over the kept lineage records.
@@ -63,7 +63,7 @@ import type { ScriptedCommand } from './script.ts'
 import { parseOverride, withOverrides } from './overrides.ts'
 import type { Override } from './overrides.ts'
 import { benchSeed, formatBench } from './bench.ts'
-import { CAUTION_BAR_SEEDS, CAUTION_BAR_TICKS, cautionRow, formatCautionBar, judgeCautionBar } from './cautionBar.ts'
+import { CAUTION_BAR_SEEDS, CAUTION_BAR_TICKS, CAUTION_RELATIVE_SEEDS, cautionRow, formatCautionBar, formatRelativeCautionBar, judgeCautionBar, judgeRelativeCautionBar } from './cautionBar.ts'
 import { formatSurvey, withPredatorSexes, meanParentAge, parentAgeCell, ruinShareCell, surveySeed, traitCell, withoutCone, withoutCulture, withoutDisease, withoutEcology, withoutFamily, withoutMateChoice, withoutPoison, withoutPredatorHarm, withoutPredatorSexes, withoutPrey, withoutResistance, withoutSeasons, withoutSex, withoutTerrain } from './survey.ts'
 
 const USAGE = [
@@ -79,7 +79,7 @@ const USAGE = [
   '       and --no-culture (C1 elders teaching off; turn it on with --set culture.enabled=true)',
   '       and --no-predator-harm (EP1: events do not hurt predators; turn it on with --set events.predatorHarm.enabled=true)',
   '       and --no-terrain (R1 rough ground off; turn it on with --set terrain.enabled=true)',
-  '       npm run sim -- --caution-bar [--seeds <list>] [--ticks <n>] [--preset <id>] [--set ...] (the 60k caution bar: default seeds a..t, 60000 ticks; prints PASS or FAIL, exit code 1 on FAIL)',
+  '       npm run sim -- --caution-bar [--seeds <list>] [--ticks <n>] [--preset <id>] [--set ...] (the 60k caution bar: default seeds a..t, 60000 ticks; prints PASS or FAIL, exit code 1 on FAIL; with --size large or huge: 40 seeds, also run on standard, median within 0.02 of it and at most 2 extinct)',
   '       and --set path.to.setting=value (repeatable: replace one existing tuning number or boolean for this run)',
   `       and --feature <id[,id]> (repeatable: experimental world rules, applied before --set): ${FEATURES.map((feature) => feature.id).join(', ')}`,
   '       and --size standard|large|huge (map size; applied after --feature, before --set; scenarios are standard only)',
@@ -263,7 +263,7 @@ function parseArgs(argv: string[]): Options {
     }
   }
   if (cautionBar) {
-    seeds ??= CAUTION_BAR_SEEDS
+    seeds ??= size === 'standard' ? CAUTION_BAR_SEEDS : CAUTION_RELATIVE_SEEDS
     ticks ??= CAUTION_BAR_TICKS
     survey = true
   }
@@ -379,6 +379,16 @@ function main(argv: string[]): void {
     console.log(`preset=${options.preset} ticks=${options.ticks} warmup=${options.warmup}${flags}`)
     console.log(foundersLine(active))
     const rows = options.seeds.map((seed) => surveySeed(seed, preset, active, options.ticks, options.warmup, options.script))
+    if (options.cautionBar && options.size !== 'standard') {
+      // The control: the same flags on the standard map.
+      const controlPreset = presetWithFeatures(basePreset, options.features)
+      const controlRules = withOverrides(featuredRules, options.overrides)
+      const control = options.seeds.map((seed) => cautionRow(surveySeed(seed, controlPreset, controlRules, options.ticks, options.warmup, options.script)))
+      const sized = rows.map(cautionRow)
+      console.log(formatRelativeCautionBar(options.size, sized, control))
+      if (!judgeRelativeCautionBar(sized, control).pass) process.exitCode = 1
+      return
+    }
     if (options.cautionBar) {
       const cautionRows = rows.map(cautionRow)
       console.log(formatCautionBar(cautionRows))

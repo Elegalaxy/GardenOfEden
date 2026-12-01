@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { CAUTION_BAR_MAX_EXTINCT, CAUTION_BAR_MEDIAN, cautionRow, formatCautionBar, judgeCautionBar, median } from './cautionBar.ts'
+import { CAUTION_BAR_MAX_EXTINCT, CAUTION_BAR_MEDIAN, CAUTION_RELATIVE_GAP, CAUTION_RELATIVE_MAX_EXTINCT, CAUTION_RELATIVE_SEEDS, cautionRow, formatCautionBar, formatRelativeCautionBar, judgeCautionBar, judgeRelativeCautionBar, median } from './cautionBar.ts'
 import type { CautionRow } from './cautionBar.ts'
 
 // The caution bar's pure logic with fixed inputs, plus the shape of a real (short) run. Needs no content, so it lives beside the module.
@@ -42,6 +42,44 @@ describe('judgeCautionBar', () => {
 
   it('fails when nobody lives', () => {
     expect(judgeCautionBar([row('a', null), row('b', null)])).toMatchObject({ median: null, pass: false })
+  })
+})
+
+describe('judgeRelativeCautionBar', () => {
+  const standard = [row('a', 0.4), row('b', 0.41)]
+
+  it('is 40 distinct seeds, a gap of 0.02 and at most 2 extinct', () => {
+    expect(new Set(CAUTION_RELATIVE_SEEDS).size).toBe(40)
+    expect(CAUTION_RELATIVE_GAP).toBe(0.02)
+    expect(CAUTION_RELATIVE_MAX_EXTINCT).toBe(2)
+  })
+
+  it('passes at exactly standard minus the gap, even below the standard map bar', () => {
+    const v = judgeRelativeCautionBar([row('a', 0.38), row('b', 0.39)], standard)
+    expect(v).toMatchObject({ median: 0.385, standard: 0.405, floor: 0.385, pass: true })
+  })
+
+  it('fails further below standard', () => {
+    expect(judgeRelativeCautionBar([row('a', 0.38), row('b', 0.38)], standard).pass).toBe(false)
+  })
+
+  it('allows two extinct seeds and not three', () => {
+    const live = row('a', 0.45)
+    expect(judgeRelativeCautionBar([live, row('b', null), row('c', null)], standard).pass).toBe(true)
+    expect(judgeRelativeCautionBar([live, row('b', null), row('c', null), row('d', null)], standard).pass).toBe(false)
+  })
+
+  it('fails when no standard seed lives', () => {
+    expect(judgeRelativeCautionBar([row('a', 0.45)], [row('a', null)])).toMatchObject({ floor: null, pass: false })
+  })
+
+  it('prints both maps and the verdict', () => {
+    const text = formatRelativeCautionBar('large', [row('a', 0.4)], standard)
+    expect(text.split('\n')[0]).toBe('standard')
+    expect(text).toContain('large')
+    expect(text).toContain('standard 0.405')
+    expect(text).toContain('median >= 0.385')
+    expect(text).toContain('PASS')
   })
 })
 
