@@ -93,6 +93,8 @@ describe('a bigger size', () => {
     expect(large.tuning.poison.toxicCount).toBe(t.poison.toxicCount * 4)
     expect(large.tuning.predator.prey).toEqual({ ...t.predator.prey, leaveAfter: 125 })
     expect(rulesForSize(rules, 'huge').tuning.predator.prey.leaveAfter).toBe(56)
+    expect(rulesForSize(rules, 'huge').tuning.predator.prey.perPredator).toBe(20)
+    expect(large.tuning.predator.prey.perPredator).toBe(t.predator.prey.perPredator)
     expect(large.tuning.population.cap).toBe(t.population.cap)
     expect(large.tuning.events).toEqual(t.events)
     expect(large.tuning.predator.sexes).toEqual(t.predator.sexes)
