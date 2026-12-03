@@ -67,6 +67,8 @@ import { createInlineClient, createWorkerClient } from './simClient.ts'
 import type { SimClient } from './simClient.ts'
 import { toolInfo } from './tools.ts'
 import type { Selection, Tool } from './tools.ts'
+import { measuredRate, pushSample } from './rateMeter.ts'
+import type { RateSample } from './rateMeter.ts'
 import { applyFrame, toViewWorld } from './viewWorld.ts'
 import type { ViewWorld } from './viewWorld.ts'
 
@@ -127,6 +129,8 @@ export type WorldSnapshot = {
   /** Player commands applied so far in this run. */
   commandCount: number
   speed: Speed
+  /** Ticks per second the sim really reaches while running, or null when paused or too soon to tell. */
+  measuredRate: number | null
   paused: boolean
   tool: Tool
   selection: Selection | null
@@ -159,6 +163,8 @@ type Listener = () => void
 const listeners = new Set<Listener>()
 let view: ViewWorld = toViewWorld(createWorld(DEFAULT_SEED, edenPreset, rules), edenPreset.id)
 let speed: Speed = DEFAULT_SPEED
+/** Recent (time, tick) samples for the rate the sim really reaches (rateMeter.ts); cleared on pause and play. */
+let rateSamples: RateSample[] = []
 let paused = false
 let alpha = 1
 let tool: Tool = 'inspect'
@@ -208,6 +214,7 @@ function makeSnapshot(): WorldSnapshot {
     commandCount: view.commandCount,
     speed,
     paused,
+    measuredRate: paused ? null : measuredRate(rateSamples),
     tool,
     selection,
     notice,
@@ -295,6 +302,7 @@ function pumpAdvance(): void {
 
 function onFrame(frame: Frame, acksAdvance: boolean): void {
   view = applyFrame(view, frame)
+  if (acksAdvance && !paused) rateSamples = pushSample(rateSamples, { t: performance.now(), tick: view.tick })
   if (acksAdvance) {
     const sent = sentAlphas.shift()
     if (paused) alpha = 1
@@ -441,6 +449,7 @@ export function setSpeed(next: Speed): void {
 export function setPaused(next: boolean): void {
   if (next === paused) return
   paused = next
+  rateSamples = []
   if (paused) {
     alpha = 1
     due = 0
