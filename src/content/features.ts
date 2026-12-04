@@ -68,7 +68,7 @@ export const FEATURES: readonly FeatureInfo[] = [
     id: 'diploid',
     label: 'Diploid genes',
     summary: 'Each gene has two alleles, one from each parent; a dominant allele can hide a recessive one.',
-    caveat: 'Not yet balance-tested.',
+    caveat: 'Fails the 60k caution bar (median caution 0.385; 0.375 with dominant longevity and metabolism; bar 0.41).',
     pickable: true,
   },
 ]
