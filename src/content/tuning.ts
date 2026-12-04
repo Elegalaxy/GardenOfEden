@@ -351,12 +351,12 @@ export const tuning: Tuning = {
   resistance: { enabled: false, founderMin: 1, founderMax: 1.3, min: 1, max: 2, catchWeight: 1, sickWeight: 0.5, upkeep: 0, mutation: { rate: 0.1, strength: 0.1 }, damageWeight: 0, centred: false },
   // Diploid genes (D1, mechanics only, OFF): every trait has two alleles, one from each parent, and the bot's trait is expressed from them as
   // lo + dominance x (hi - lo) (lo / hi the smaller / larger allele): 0.5 blends the two (co-dominant), 1 lets the larger allele win, 0 the smaller.
-  // Founders and placed bots carry two equal alleles. Each allele mutates like the haploid trait with its strength times `mutationScale` (sqrt 2, so a
-  // blended trait moves about as much as before). `hetTolerance` is the relative allele gap the harness counts as heterozygous. Own RNG stream. See src/sim/diploid.ts.
+  // Founders and placed bots carry two equal alleles. Each allele mutates like the haploid trait with its strength times `mutationScale` (1; sqrt 2 was tried first and cost 0.03 of median
+  // caution, see the GAME_DESIGN changelog of 2026-12-04). `hetTolerance` is the relative allele gap the harness counts as heterozygous. Own RNG stream. See src/sim/diploid.ts.
   diploid: {
     enabled: false,
     dominance: { senseRadius: 0.5, caution: 0.5, reproThreshold: 0.5, metabolism: 0.5, sprint: 0.5, longevity: 0.5, hardiness: 0.5, wariness: 0.5 },
-    mutationScale: 1.4142135623730951,
+    mutationScale: 1,
     hetTolerance: 0.02,
   },
 }

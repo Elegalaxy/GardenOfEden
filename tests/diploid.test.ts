@@ -61,7 +61,9 @@ describe('checkDiploid through createWorld', () => {
   it('does not mind a wild mutation strength with the rule off, but refuses it with the rule on', () => {
     const wild = { ...rules, tuning: { ...rules.tuning, mutation: { ...rules.tuning.mutation, strength: 0.9 } } }
     expect(() => createWorld('a', edenPreset, wild)).not.toThrow()
-    expect(() => createWorld('a', edenPreset, withDiploid(wild))).toThrow(RangeError)
+    const wildOn = withDiploid(wild)
+    const scaled = { ...wildOn, tuning: { ...wildOn.tuning, diploid: { ...wildOn.tuning.diploid, mutationScale: 1.2 } } }
+    expect(() => createWorld('a', edenPreset, scaled)).toThrow(RangeError)
   })
 
   it('refuses a bad dominance even with the rule off', () => {
