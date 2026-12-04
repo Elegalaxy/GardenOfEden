@@ -37,7 +37,7 @@
 // the bots within `localPrey.radius` of the home divided by the bots a uniform spread would put there (bots * pi * r^2 / (w * h)); 1 is no clustering, a dash with no sample.
 // `withoutLocalPrey` and `--no-local-prey` switch the rule off.
 // D1 (diploid genes) appends `het% carr% cSD` last: the percentage of (bot, trait) pairs whose two alleles differ by more than `diploid.hetTolerance` of the expressed value, the percentage
-// of living bots with such a hidden pair on a gene whose dominance is not 0.5 (dashes with diploid off; `--diploid`, `--set diploid.enabled=true` or `--feature diploid` switch it on, `withoutDiploid` and `--no-diploid` off),
+// of living bots with such a hidden pair on a gene whose dominance is not 0.5 (dashes with diploid off; `--diploid` or `--set diploid.enabled=true` switch it on, `withoutDiploid` and `--no-diploid` off),
 // and the standard deviation of caution among the bots alive at the end (for every run, diploid or not; a dash with nobody alive).
 // `withoutFamily` gives the rules with that
 // sharing switched off, for an A/B comparison (`--no-family`); `withoutSex` gives the rules with sexes off (`--asexual`); `withoutSeasons` switches seasons off (`--no-seasons`); `withoutEcology` switches predator ecology off (`--static-predators`); `withoutCone` switches the V1 vision cone off (`--no-cone`).

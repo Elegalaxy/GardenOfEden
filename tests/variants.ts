@@ -256,7 +256,7 @@ export function withDiploid(rules: Rules, over: Partial<Rules['tuning']['diploid
   return { ...rules, tuning: { ...rules.tuning, diploid: { ...rules.tuning.diploid, ...over, enabled: true } } }
 }
 
-/** Diploid genes forced off (the shipped state). */
+/** Diploid genes forced off: the haploid control (diploid is on in Eden since D3; old pins that predate D1 run on this). */
 export function noDiploid(rules: Rules): Rules {
   return { ...rules, tuning: { ...rules.tuning, diploid: { ...rules.tuning.diploid, enabled: false } } }
 }

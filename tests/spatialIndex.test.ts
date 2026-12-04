@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import { edenPreset, rules, runPreset, runRules } from '../src/content/index.ts'
 import { makeScript, parseEventSpec } from '../src/harness/script.ts'
-import { withoutCone } from '../src/harness/survey.ts'
+import { withoutCone, withoutDiploid } from '../src/harness/survey.ts'
 import { stateHash } from '../src/sim/hash.ts'
 import { exposureAt } from '../src/sim/nodes.ts'
 import { perceive } from '../src/sim/perception.ts'
@@ -105,14 +105,16 @@ describe('hashes recorded before the index', () => {
 
   it('large seed a at 6,000 ticks', () => {
     // The pin predates the shorter predator leave wait of bigger maps (SIM_VERSION 18), so it runs with the wait of that time.
-    const active = structuredClone(runRules([], 'large'))
+    const active = withoutDiploid(structuredClone(runRules([], 'large'))) // and before diploid genes (D3)
     active.tuning.predator.prey.leaveAfter = rules.tuning.predator.prey.leaveAfter
     expect(run(runPreset(edenPreset, [], 'large'), active, 6000)).toBe('ee747cb703372c7c')
   }, 300_000)
 
   it('eden seed a at 20,000 ticks, with and without the cone and on rough ground', () => {
-    expect(run(edenPreset, rules, 20000)).toBe('11db4a04b9f9a128')
-    expect(run(edenPreset, withoutCone(rules), 20000)).toBe('82d9fd8e64858803')
-    expect(run(runPreset(edenPreset, ['terrain'], 'standard'), runRules(['terrain'], 'standard'), 20000)).toBe('182cb0d400939bb8')
+    // The pins predate diploid genes (D3): they run on the haploid control.
+    const haploid = withoutDiploid(rules)
+    expect(run(edenPreset, haploid, 20000)).toBe('11db4a04b9f9a128')
+    expect(run(edenPreset, withoutCone(haploid), 20000)).toBe('82d9fd8e64858803')
+    expect(run(runPreset(edenPreset, ['terrain'], 'standard'), withoutDiploid(runRules(['terrain'], 'standard')), 20000)).toBe('182cb0d400939bb8')
   }, 600_000)
 })

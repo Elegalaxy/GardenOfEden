@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { FEATURES, SIZES, SIM_VERSION, edenPreset, featureRules, nodeDefs, rules, tuning } from '../src/content/index.ts'
+import { FEATURES, SIZES, SIM_VERSION, edenPreset, nodeDefs, rules, tuning } from '../src/content/index.ts'
 import { EVENT_KINDS, FEATURE_IDS, PLACEABLE_KINDS, SIZE_IDS, decodeSave, encodeSave, makeSave } from '../src/persist/save.ts'
 import type { Save } from '../src/persist/save.ts'
 import { decodeShare, encodeShare } from '../src/persist/share.ts'
@@ -88,16 +88,16 @@ describe('replaying a saved run', () => {
     expect(stateHash(replayed)).toBe(stateHash(live))
   })
 
-  it('replays a diploid world from its save, alleles included', { timeout: 120_000 }, () => {
-    const diploidRules = featureRules(['diploid'])
-    const live = createWorld('save-diploid', edenPreset, diploidRules)
-    while (live.tick < 1500) step(live, diploidRules)
+  it('replays a default (diploid) world from its save, alleles included', { timeout: 120_000 }, () => {
+    const live = createWorld('save-diploid', edenPreset, rules)
+    while (live.tick < 1500) step(live, rules)
     expect(live.bots.some((bot) => bot.generation > 0)).toBe(true)
-    const decoded = decodeSave(encodeSave(makeSave(live, edenPreset.id, stateHash(live), SIM_VERSION, ['diploid'])))
+    const decoded = decodeSave(encodeSave(makeSave(live, edenPreset.id, stateHash(live), SIM_VERSION)))
     expect(decoded.ok).toBe(true)
     if (!decoded.ok) return
-    expect(decoded.save.features).toEqual(['diploid'])
-    const replayed = replayWorld(decoded.save.seed, edenPreset, featureRules(decoded.save.features ?? []), decoded.save.commands, decoded.save.tick)
+    expect(decoded.save.features).toBeUndefined()
+    expect(live.bots.some((bot) => bot.alleles !== undefined)).toBe(true)
+    const replayed = replayWorld(decoded.save.seed, edenPreset, rules, decoded.save.commands, decoded.save.tick)
     expect(stateHash(replayed)).toBe(decoded.save.hash)
     expect(replayed.bots.map((bot) => bot.alleles)).toEqual(live.bots.map((bot) => bot.alleles))
   })

@@ -9,7 +9,7 @@ import { replayWorld } from '../src/sim/replay.ts'
 import { step } from '../src/sim/step.ts'
 import type { MemoryEntry, Preset, Rules, World } from '../src/sim/types.ts'
 import { createWorld } from '../src/sim/world.ts'
-import { noCulture, withCulture } from './variants.ts'
+import { noCulture, noDiploid, withCulture } from './variants.ts'
 
 // Culture (C1): elders teach non-child young bots the places they know. Mechanics only, switched off in the shipped numbers.
 
@@ -81,8 +81,9 @@ function ids(memory: readonly MemoryEntry[]): number[] {
 
 describe('pins with culture off', () => {
   it('leaves Eden seed a at 5,000 ticks bit-identical and adds no key', () => {
-    const w = createWorld('a', edenPreset, rules)
-    while (w.tick < 5000) step(w, rules)
+    const haploid = noDiploid(rules)
+    const w = createWorld('a', edenPreset, haploid)
+    while (w.tick < 5000) step(w, haploid)
     expect(stateHash(w)).toBe(PIN_A_5000)
     expect(w.rng).toEqual(PIN_A_RNG)
     expect(w.culture).toBeUndefined()
@@ -90,8 +91,9 @@ describe('pins with culture off', () => {
   })
 
   it('leaves Eden seed b at 20,000 ticks bit-identical', { timeout: 600_000 }, () => {
-    const w = createWorld('b', edenPreset, rules)
-    while (w.tick < 20000) step(w, rules)
+    const haploid = noDiploid(rules)
+    const w = createWorld('b', edenPreset, haploid)
+    while (w.tick < 20000) step(w, haploid)
     expect(stateHash(w)).toBe(PIN_B_20000)
     expect(w.rng).toEqual(PIN_B_RNG)
   })

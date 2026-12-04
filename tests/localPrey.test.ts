@@ -7,7 +7,7 @@ import { predatorLife } from '../src/sim/predators.ts'
 import { step } from '../src/sim/step.ts'
 import type { Preset, Rules, World, WorldNode } from '../src/sim/types.ts'
 import { createWorld } from '../src/sim/world.ts'
-import { withLocalPrey } from './variants.ts'
+import { noDiploid, withLocalPrey } from './variants.ts'
 
 // Local prey (LP1, off): the shipped world is untouched, the rule is deterministic, and its three parts (cub spots, thin-ground leaving, den arrivals)
 // act as written. Scene tests call `predatorLife` directly with the tick set by hand; bots in a scene stay where the preset puts them.
@@ -36,10 +36,11 @@ function cluster(cx: number, cy: number, n: number): { x: number; y: number }[] 
 
 describe('rule off', () => {
   it('Eden seed a at 5,000 ticks hashes as it did before LP1, with no local or thinSince key', () => {
-    const world = createWorld('a', edenPreset, rules)
+    const haploid = noDiploid(rules)
+    const world = createWorld('a', edenPreset, haploid)
     let thin = false
     while (world.tick < 5000) {
-      step(world, rules)
+      step(world, haploid)
       for (const node of predatorsOf(world)) if ('thinSince' in lifeOf(node)) thin = true
     }
     expect(stateHash(world)).toBe(PIN_A_5000)

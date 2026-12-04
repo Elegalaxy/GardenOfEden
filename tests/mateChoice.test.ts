@@ -9,7 +9,7 @@ import { pairMates } from '../src/sim/reproduction.ts'
 import { step } from '../src/sim/step.ts'
 import type { Bot, Rules, Sex } from '../src/sim/types.ts'
 import { createWorld, makeBot } from '../src/sim/world.ts'
-import { noMateChoice, withMateChoice } from './variants.ts'
+import { noDiploid, noMateChoice, withMateChoice } from './variants.ts'
 
 // Mate choice (G1): kin scoring, the male's search, the pairing order, and the zero-change guarantee while
 // it is off. These need the real rules, so they live here.
@@ -177,11 +177,12 @@ describe('over a run', () => {
 describe('pins with mate choice off', () => {
   it('leaves the shipped Eden runs bit-identical', () => {
     expect(rules.tuning.mateChoice.enabled).toBe(false)
-    const a = createWorld('a', edenPreset, rules)
-    while (a.tick < 5000) step(a, rules)
+    const haploid = noDiploid(rules)
+    const a = createWorld('a', edenPreset, haploid)
+    while (a.tick < 5000) step(a, haploid)
     expect(stateHash(a)).toBe(PRE_G1_HASH_A_5000)
     expect(a.rng).toEqual(PRE_G1_RNG_A_5000)
-    const off = noMateChoice(rules)
+    const off = noDiploid(noMateChoice(rules))
     const b = createWorld('b', edenPreset, off)
     while (b.tick < 20000) step(b, off)
     expect(stateHash(b)).toBe(PRE_G1_HASH_B_20000)

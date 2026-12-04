@@ -9,7 +9,7 @@ import { createRng, nextFloat } from '../src/sim/rng.ts'
 import { step } from '../src/sim/step.ts'
 import type { Preset, Rules, RngStream, Sex, World, WorldNode } from '../src/sim/types.ts'
 import { createWorld } from '../src/sim/world.ts'
-import { noPredatorSexes, withEcology, withPredatorSexes, withPredatorTraits, withPrey } from './variants.ts'
+import { noDiploid, noPredatorSexes, withEcology, withPredatorSexes, withPredatorTraits, withPrey } from './variants.ts'
 
 // Predator sexes (PS1, mechanics, off in Eden): the pins that prove a world with the rule off is untouched, who gets which sex, who may breed with whom, the lone
 // fallback, the leave guard, crossover draws and generation, key order, the checks and the placed-predator sex.
@@ -73,7 +73,7 @@ describe('sexes off equals before PS1', () => {
     return world
   }
 
-  for (const [name, r] of [['shipped rules', rules], ['noPredatorSexes', noPredatorSexes(rules)]] as const) {
+  for (const [name, r] of [['shipped rules, diploid off', noDiploid(rules)], ['noPredatorSexes, diploid off', noDiploid(noPredatorSexes(rules))]] as const) {
     it(`Eden seed a with a placed and a removed predator hashes as before PS1 (${name})`, () => {
       const world = runA(r)
       // Recorded on the untouched tree (before PS1) with the shipped rules.

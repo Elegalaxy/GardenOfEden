@@ -10,7 +10,7 @@ import { createRng, deriveStream, nextFloat } from '../src/sim/rng.ts'
 import { step } from '../src/sim/step.ts'
 import type { Command, Preset, Rules, World } from '../src/sim/types.ts'
 import { createWorld } from '../src/sim/world.ts'
-import { noDiseaseResistance, withDiseaseResistance } from './variants.ts'
+import { noDiploid, noDiseaseResistance, withDiseaseResistance } from './variants.ts'
 
 // Heritable disease resistance (R1): mechanics, switched off in the shipped numbers. These need the real rules, so they live here.
 
@@ -34,7 +34,7 @@ const PIN_B_RNG = {
 /** Eden seed a: step to 400, outbreak at the first bot, step to 1,500; measured on main before any R1 change (resistance off). */
 const PIN_OUTBREAK_1500 = '99a1c0e4fb4eb6c5'
 
-const on = withDiseaseResistance(rules)
+const on = withDiseaseResistance(noDiploid(rules)) // the pins predate diploid genes (D3)
 const t = on.tuning.resistance
 
 function scene(over: Partial<Preset> = {}): Preset {
@@ -71,7 +71,7 @@ describe('pins with resistance on and no outbreak', () => {
 
 describe('an outbreak with resistance off', () => {
   it('hashes as it did on main and creates no resistance state', { timeout: 120_000 }, () => {
-    for (const active of [rules, noDiseaseResistance(rules)]) {
+    for (const active of [noDiploid(rules), noDiploid(noDiseaseResistance(rules))]) {
       const w = createWorld('a', edenPreset, active)
       while (w.tick < 400) step(w, active)
       const at = w.bots[0]!

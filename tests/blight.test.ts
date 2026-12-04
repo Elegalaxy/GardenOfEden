@@ -4,13 +4,17 @@ import { edenPreset, rules } from '../src/content/index.ts'
 import { stateHash } from '../src/sim/hash.ts'
 import { step } from '../src/sim/step.ts'
 import { createWorld } from '../src/sim/world.ts'
+import { noDiploid } from './variants.ts'
+
+// The pins predate diploid genes (D3), so they run on the haploid control.
+const haploid = noDiploid(rules)
 
 // Blight (B1) must not move an event-free run: Eden seeds a and b on the shipped rules, measured on main before the blight change.
 
 describe('pins without a blight', () => {
   it('leaves Eden seed a at 5,000 ticks bit-identical', () => {
-    const world = createWorld('a', edenPreset, rules)
-    while (world.tick < 5000) step(world, rules)
+    const world = createWorld('a', edenPreset, haploid)
+    while (world.tick < 5000) step(world, haploid)
     expect(stateHash(world)).toBe('03cc23ee3c4d0701')
     expect(world.rng).toEqual({
       world: { a: 4041835896, b: 1899320074, c: 4088289150, d: 3567969942 },
@@ -22,8 +26,8 @@ describe('pins without a blight', () => {
   })
 
   it('leaves Eden seed b at 20,000 ticks bit-identical', { timeout: 600_000 }, () => {
-    const world = createWorld('b', edenPreset, rules)
-    while (world.tick < 20000) step(world, rules)
+    const world = createWorld('b', edenPreset, haploid)
+    while (world.tick < 20000) step(world, haploid)
     expect(stateHash(world)).toBe('a44d483eff987840')
     expect(world.rng).toEqual({
       world: { a: 1846205129, b: 4169043728, c: 2857540989, d: 3500638510 },

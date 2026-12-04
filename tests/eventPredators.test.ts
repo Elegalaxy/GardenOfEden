@@ -8,7 +8,7 @@ import { step } from '../src/sim/step.ts'
 import type { Preset, Rules, World, WorldNode } from '../src/sim/types.ts'
 import { createWorld } from '../src/sim/world.ts'
 import { formatSurvey, surveySeed } from '../src/harness/survey.ts'
-import { noPredatorHarm, staticPredators, withEcology, withPredatorHarm } from './variants.ts'
+import { noDiploid, noPredatorHarm, staticPredators, withEcology, withPredatorHarm } from './variants.ts'
 
 // Events hurt predators (EP1, off in the shipped numbers): a meteor kills the predators in its core, a plague drains their energy.
 
@@ -169,7 +169,7 @@ describe('plague', () => {
 
 describe('zero change while off', () => {
   it('with the rule off, an Eden run with a plague and a meteor on a den is bit-identical to pre-EP1, and the rng too', () => {
-    const off = noPredatorHarm(rules)
+    const off = noDiploid(noPredatorHarm(rules))
     const world = createWorld('a', edenPreset, off)
     while (world.tick < 1000) step(world, off)
     const den = world.ecology!.dens[0]!

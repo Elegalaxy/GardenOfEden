@@ -17,7 +17,7 @@
 // `--no-seasons` (either form) switches seasonal regrowth off (S1; seasons are on in Eden since S2, so this gives the pre-season control).
 // `--predator-traits` (H1, either form) is shorthand for `--set predator.traits.enabled=true`; the last survey columns are then pSense pSpeed pStam pGen.
 // `--local-prey` (LP1, either form) switches the local prey rule on (ecology and the prey rule too) and `--no-local-prey` forces it off (off in Eden; flags apply before `--set`); the last survey columns are then `lLeft lBlock lConc`.
-// `--diploid` (D1, either form) switches diploid genes on and `--no-diploid` forces them off (off in Eden; flags apply before `--feature` and `--set`, so `--set diploid.dominance.longevity=0.8` works); the last survey columns are `het% carr% cSD`.
+// `--no-diploid` forces diploid genes off (D1; they are on in Eden since D3, `--diploid` switches them on again; flags apply before `--feature` and `--set`, so `--set diploid.dominance.longevity=0.8` works); the last survey columns are `het% carr% cSD`.
 // `--predator-sexes` (PS1, either form) switches predator sexes on (ecology too) and `--no-predator-sexes` forces them off (off in Eden; flags apply before `--set`); the last survey columns are then `pFem pMale pMated pAlone 1sex%`.
 // `--no-mate-choice` switches mate choice off (G1; it is off in Eden, so it only matters after a `--set mateChoice.enabled=true` in a script; flags apply before `--set`).
 // `--no-poison` (either form) switches toxic food off (T1; it is off in Eden, flags apply before `--set`, so a later `--set poison.enabled=true` wins).

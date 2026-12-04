@@ -51,7 +51,7 @@ export const SEXES = ['female', 'male'] as const satisfies readonly Sex[]
 export const EVENT_KINDS = ['drought', 'bounty', 'plague', 'meteor', 'blight', 'outbreak'] as const satisfies readonly EventKind[]
 
 /** The experimental world rules a save may list, in canonical order. Kept in step with content by tests/save.test.ts. */
-export const FEATURE_IDS = ['poison', 'terrain', 'culture', 'predatorSexes', 'resistance', 'localPrey', 'diploid'] as const satisfies readonly WorldFeature[]
+export const FEATURE_IDS = ['poison', 'terrain', 'culture', 'predatorSexes', 'resistance', 'localPrey'] as const satisfies readonly WorldFeature[]
 
 /** The map sizes a save may name: every size but standard, which is written as no key. Kept in step with content by tests/save.test.ts. */
 export const SIZE_IDS = ['large', 'huge'] as const satisfies readonly MapSizeId[]

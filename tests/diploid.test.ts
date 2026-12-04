@@ -14,11 +14,16 @@ import type { Preset, Rules, World } from '../src/sim/types.ts'
 import { createWorld } from '../src/sim/world.ts'
 import { noDiploid, withDiploid } from './variants.ts'
 
-// Diploid genes (D1): mechanics, switched off in the shipped numbers. These need the real rules, so they live here.
+// Diploid genes (D1 mechanics, switched ON in Eden by D3). These need the real rules, so they live here.
 
-/** Eden seed a at 5,000 ticks and seed b at 20,000, measured on main before any D1 change. */
+/** Eden seed a at 5,000 ticks and seed b at 20,000, measured on main before any D1 change: the haploid control (`noDiploid`) must still give them. */
 const PIN_A_5000 = '03cc23ee3c4d0701'
 const PIN_B_20000 = 'a44d483eff987840'
+/** The same two runs on the shipped rules with diploid genes on (D3, SIM_VERSION 20). */
+const PIN_A_5000_DIPLOID = '3a900349a448ef6d'
+const PIN_B_20000_DIPLOID = 'a444362578f4f393'
+
+const off = noDiploid(rules)
 
 const on = withDiploid(rules)
 
@@ -36,22 +41,36 @@ function advance(stream: ReturnType<typeof deriveStream>, draws: number): void {
   for (let i = 0; i < draws; i += 1) nextFloat(stream)
 }
 
-describe('with diploid off (shipped)', () => {
-  it('ships off', () => {
-    expect(rules.tuning.diploid.enabled).toBe(false)
+describe('shipped on, with its pins', () => {
+  it('ships on with every dominance 0.5 and mutationScale 1', () => {
+    expect(rules.tuning.diploid.enabled).toBe(true)
+    expect(rules.tuning.diploid.mutationScale).toBe(1)
+    for (const name of TRAIT_NAMES) expect(rules.tuning.diploid.dominance[name]).toBe(0.5)
   })
 
+  it('hashes Eden seed a at 5,000 ticks as pinned, with alleles on every bot', () => {
+    const w = run('a', rules, 5000)
+    expect(stateHash(w)).toBe(PIN_A_5000_DIPLOID)
+    expect(w.diploid).toBeDefined()
+    expect(w.bots.every((b) => b.alleles !== undefined)).toBe(true)
+  })
+
+  it('hashes Eden seed b at 20,000 ticks as pinned', { timeout: 600_000 }, () => {
+    expect(stateHash(run('b', rules, 20000))).toBe(PIN_B_20000_DIPLOID)
+  })
+})
+
+describe('with diploid off (the haploid control)', () => {
+
   it('leaves Eden seed a at 5,000 ticks bit-identical, with no diploid key and no alleles', () => {
-    for (const active of [rules, noDiploid(rules)]) {
-      const w = run('a', active, 5000)
-      expect(stateHash(w)).toBe(PIN_A_5000)
-      expect('diploid' in w).toBe(false)
-      expect(w.bots.some((b) => 'alleles' in b)).toBe(false)
-    }
+    const w = run('a', off, 5000)
+    expect(stateHash(w)).toBe(PIN_A_5000)
+    expect('diploid' in w).toBe(false)
+    expect(w.bots.some((b) => 'alleles' in b)).toBe(false)
   })
 
   it('leaves Eden seed b at 20,000 ticks bit-identical', { timeout: 600_000 }, () => {
-    const w = run('b', rules, 20000)
+    const w = run('b', off, 20000)
     expect(stateHash(w)).toBe(PIN_B_20000)
     expect('diploid' in w).toBe(false)
   })
@@ -93,8 +112,8 @@ describe('founders and placed bots', () => {
   })
 
   it('refuses nothing about a placed bot when the rule is off', () => {
-    const w = createWorld('a', scene(), rules)
-    applyCommand(w, rules, { type: 'placeBot', x: 10, y: 10 })
+    const w = createWorld('a', scene(), off)
+    applyCommand(w, off, { type: 'placeBot', x: 10, y: 10 })
     expect('alleles' in w.bots[0]).toBe(false)
   })
 })
@@ -197,7 +216,7 @@ describe('determinism and saves', () => {
   it('two runs give the same hash, which differs from the haploid run', { timeout: 120_000 }, () => {
     const a = stateHash(run('a', on, 2500))
     expect(stateHash(run('a', on, 2500))).toBe(a)
-    expect(stateHash(run('a', rules, 2500))).not.toBe(a)
+    expect(stateHash(run('a', off, 2500))).not.toBe(a)
   })
 
   it('a JSON round trip of the world continues to the same hash', { timeout: 120_000 }, () => {

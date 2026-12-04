@@ -27,6 +27,7 @@ function still(inbreeding: Partial<Rules['tuning']['inbreeding']> = {}): Rules {
     ...rules,
     tuning: {
       ...tuning,
+      diploid: { ...tuning.diploid, enabled: false }, // haploid: the test sets trait values directly (diploid is on in Eden since D3)
       bot: { ...tuning.bot, speed: 0 },
       mutation: { ...tuning.mutation, strength: 0 },
       inbreeding: { lifespanLoss: 0.2, energyLoss: 0.3, healthLoss: 0.2, ...inbreeding },

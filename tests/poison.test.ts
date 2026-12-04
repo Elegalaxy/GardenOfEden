@@ -11,7 +11,7 @@ import { replayWorld } from '../src/sim/replay.ts'
 import { step } from '../src/sim/step.ts'
 import type { MemoryEntry, Preset, Rules } from '../src/sim/types.ts'
 import { createWorld, makeBot, totalDeaths } from '../src/sim/world.ts'
-import { noMateChoice, noPoison, withPoison } from './variants.ts'
+import { noDiploid, noMateChoice, noPoison, withPoison } from './variants.ts'
 
 // Toxic food (T1): mechanics, switched off in the shipped numbers. These need the real rules, so they live here.
 
@@ -52,7 +52,7 @@ function entry(nodeId: number, over: Partial<MemoryEntry> = {}): MemoryEntry {
 describe('pins with poison off', () => {
   it('leaves the shipped Eden runs bit-identical', () => {
     expect(rules.tuning.poison.enabled).toBe(false)
-    const pinned = noMateChoice(rules) // the pins predate mate choice (G2)
+    const pinned = noDiploid(noMateChoice(rules)) // the pins predate mate choice (G2)
     const a = createWorld('a', edenPreset, pinned)
     while (a.tick < 5000) step(a, pinned)
     expect(stateHash(a)).toBe(PRE_T1_HASH_A_5000)

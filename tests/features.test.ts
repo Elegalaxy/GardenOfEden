@@ -8,6 +8,7 @@ import { step } from '../src/sim/step.ts'
 import { roughNodes } from '../src/sim/terrain.ts'
 import type { Command, Preset, Rules, Tuning, World, WorldFeature } from '../src/sim/types.ts'
 import { createWorld } from '../src/sim/world.ts'
+import { noDiploid } from './variants.ts'
 
 // Experimental world rules (src/content/features.ts): an empty list changes nothing at all, each feature changes only its own
 // block (terrain also the preset's discs), and a featured world runs and replays deterministically.
@@ -15,7 +16,7 @@ import { createWorld } from '../src/sim/world.ts'
 /** Eden seed a at 5,000 ticks on the shipped rules (the same pin as tests/terrain.test.ts). */
 const PIN_A_5000 = '03cc23ee3c4d0701'
 
-const IDS: WorldFeature[] = ['poison', 'terrain', 'culture', 'predatorSexes', 'resistance', 'localPrey', 'diploid']
+const IDS: WorldFeature[] = ['poison', 'terrain', 'culture', 'predatorSexes', 'resistance', 'localPrey']
 
 const DISCS = [
   { x: 75, y: 5, radius: 8.75 },
@@ -65,9 +66,10 @@ describe('with no feature', () => {
   })
 
   it('keeps the pinned Eden hash', () => {
+    // PIN_A_5000 predates diploid genes (D3): the empty list is the shipped (diploid) rules, whose hash is pinned in tests/diploid.test.ts, and with diploid off it is the old pin.
     const active = featureRules([])
-    const world = createWorld('a', presetWithFeatures(edenPreset, []), active)
-    while (world.tick < 5000) step(world, active)
+    const world = createWorld('a', presetWithFeatures(edenPreset, []), noDiploid(active))
+    while (world.tick < 5000) step(world, noDiploid(active))
     expect(stateHash(world)).toBe(PIN_A_5000)
   })
 })
@@ -92,7 +94,6 @@ describe('what a feature changes', () => {
     expect(tuning.culture).toEqual({ ...rules.tuning.culture, enabled: true, perLesson: 3, teachEvery: 50, teachRadius: 3, teachKinds: ['water', 'shelter'], beyondSense: false })
     expect(tuning.predator.sexes).toEqual({ enabled: true, mateRange: 145, loneAfter: 1500, killsPerCub: 2, crossover: true })
     expect(tuning.predator.localPrey).toEqual({ ...rules.tuning.predator.localPrey, enabled: true })
-    expect(tuning.diploid).toEqual({ ...rules.tuning.diploid, enabled: true })
     expect(tuning.resistance).toEqual({
       ...rules.tuning.resistance,
       enabled: true,
@@ -109,7 +110,7 @@ describe('what a feature changes', () => {
 
   it('replaces the preset discs only with terrain, on every preset', () => {
     for (const preset of presets) {
-      expect(presetWithFeatures(preset, ['poison', 'culture', 'predatorSexes', 'resistance', 'localPrey', 'diploid'])).toBe(preset)
+      expect(presetWithFeatures(preset, ['poison', 'culture', 'predatorSexes', 'resistance', 'localPrey'])).toBe(preset)
       const rough = presetWithFeatures(preset, ['terrain'])
       expect(rough).toEqual({ ...preset, terrain: DISCS })
     }

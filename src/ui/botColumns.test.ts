@@ -14,6 +14,7 @@ import { applyFrame, cloneFrame, toViewWorld } from './viewWorld.ts'
 /** What a bot looked like before frames were packed (the old `viewBot`). */
 function oldViewBot(bot: Bot): ViewBot {
   const { memory, illness, ...rest } = bot
+  delete rest.alleles // diploid genes (D3, on in Eden): a frame's packed bots carry no alleles, only the selected bot does
   return { ...rest, ...(illness === undefined ? {} : { illnessStage: illness.stage }), memoryCount: memory.length, learnedCount: memory.filter((entry) => entry.learnedFrom !== null).length }
 }
 

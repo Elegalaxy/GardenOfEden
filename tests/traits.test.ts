@@ -11,14 +11,15 @@ import { step } from '../src/sim/step.ts'
 import { TRAIT_NAMES, meanTraits } from '../src/sim/traits.ts'
 import type { MemoryEntry, Preset, Rules, TraitName, World } from '../src/sim/types.ts'
 import { createWorld } from '../src/sim/world.ts'
-import { noCone, noMateChoice, noSeasons, staticPredators } from './variants.ts'
+import { noCone, noDiploid, noMateChoice, noSeasons, staticPredators } from './variants.ts'
 
 // Trait inheritance (M6) with the real rules and the eden preset: children
 // inherit with a bounded mutation, the result is deterministic, and the
 // tradeoffs in tuning.ts mean no trait is simply best at the extreme.
 
+// Haploid (no diploid genes, D3): these tests set a bot's trait value directly and read the haploid inheritance and mutation draws.
 function withMutation(over: Partial<Rules['tuning']['mutation']>): Rules {
-  return { ...rules, tuning: { ...rules.tuning, mutation: { ...rules.tuning.mutation, ...over } } }
+  return noDiploid({ ...rules, tuning: { ...rules.tuning, mutation: { ...rules.tuning.mutation, ...over } } })
 }
 
 function run(seed: string, ticks: number, r: Rules = rules): World {

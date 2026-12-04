@@ -10,6 +10,7 @@ import { replayWorld } from '../src/sim/replay.ts'
 import { checkScript } from '../src/sim/scenario.ts'
 import { step } from '../src/sim/step.ts'
 import type { Preset, ScriptEntry } from '../src/sim/types.ts'
+import { noDiploid } from './variants.ts'
 import { createWorld } from '../src/sim/world.ts'
 
 // Scenario presets: a preset script is applied by the sim itself (unrecorded), the plain worlds keep their hashes,
@@ -30,15 +31,17 @@ function bare(preset: Preset): Preset {
 
 describe('plain worlds', () => {
   it('keeps Eden seed a at 5,000 ticks bit-identical', () => {
-    const w = createWorld('a', edenPreset, rules)
-    while (w.tick < 5000) step(w, rules)
+    const haploid = noDiploid(rules) // the pins predate diploid genes (D3)
+    const w = createWorld('a', edenPreset, haploid)
+    while (w.tick < 5000) step(w, haploid)
     expect(stateHash(w)).toBe(PIN_A_5000)
     expect(w.script).toBeUndefined()
   })
 
   it('keeps Eden seed b at 20,000 ticks bit-identical', { timeout: 600_000 }, () => {
-    const w = createWorld('b', edenPreset, rules)
-    while (w.tick < 20000) step(w, rules)
+    const haploid = noDiploid(rules)
+    const w = createWorld('b', edenPreset, haploid)
+    while (w.tick < 20000) step(w, haploid)
     expect(stateHash(w)).toBe(PIN_B_20000)
   })
 })

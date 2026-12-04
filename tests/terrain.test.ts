@@ -9,7 +9,7 @@ import { step } from '../src/sim/step.ts'
 import { checkTerrain, onRough, roughNodes } from '../src/sim/terrain.ts'
 import type { Command, Preset, Rules, World } from '../src/sim/types.ts'
 import { createWorld } from '../src/sim/world.ts'
-import { noCone, noTerrain, withCone, withTerrain } from './variants.ts'
+import { noCone, noDiploid, noTerrain, withCone, withTerrain } from './variants.ts'
 
 // Rough ground (R1): mechanics, switched off in the shipped numbers. These need the real rules, so they live here.
 
@@ -41,13 +41,14 @@ function moved(world: World, active: Rules, who: 'bot' | 'predator'): number {
 describe('pins with terrain off', () => {
   it('leaves the shipped Eden runs bit-identical, rng streams included', () => {
     expect(rules.tuning.terrain.enabled).toBe(false)
-    const a = createWorld('a', edenPreset, rules)
-    while (a.tick < 5000) step(a, rules)
+    const haploid = noDiploid(rules)
+    const a = createWorld('a', edenPreset, haploid)
+    while (a.tick < 5000) step(a, haploid)
     expect(stateHash(a)).toBe(PRE_R1_HASH_A_5000)
     expect(JSON.stringify(a.rng)).toBe(PRE_R1_RNG_A_5000)
     expect(a.nodes.some((node) => node.kind === 'rough')).toBe(false)
-    const b = createWorld('b', edenPreset, rules)
-    while (b.tick < 20000) step(b, rules)
+    const b = createWorld('b', edenPreset, haploid)
+    while (b.tick < 20000) step(b, haploid)
     expect(stateHash(b)).toBe(PRE_R1_HASH_B_20000)
     expect(JSON.stringify(b.rng)).toBe(PRE_R1_RNG_B_20000)
   })

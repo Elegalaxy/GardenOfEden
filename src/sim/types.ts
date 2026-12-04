@@ -13,7 +13,7 @@ export type RngStreamName = (typeof RNG_STREAM_NAMES)[number]
  * A rule that is built but off, which a new world may opt into. The order here is the canonical order (feature lists are kept
  * in it). The sim never reads this type: content turns a list into rules and a preset (src/content/features.ts).
  */
-export type WorldFeature = 'poison' | 'terrain' | 'culture' | 'predatorSexes' | 'resistance' | 'localPrey' | 'diploid'
+export type WorldFeature = 'poison' | 'terrain' | 'culture' | 'predatorSexes' | 'resistance' | 'localPrey'
 
 /** The map size a new world may pick. The sim never reads this type: content turns it into rules and a preset (src/content/sizes.ts). */
 export type MapSizeId = 'standard' | 'large' | 'huge'

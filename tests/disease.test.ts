@@ -8,7 +8,7 @@ import { replayWorld } from '../src/sim/replay.ts'
 import { step } from '../src/sim/step.ts'
 import type { Command, Preset, Rules, World } from '../src/sim/types.ts'
 import { createWorld, makeBot } from '../src/sim/world.ts'
-import { noDisease, withDisease } from './variants.ts'
+import { noDiploid, noDisease, withDisease } from './variants.ts'
 
 // Disease with immunity (D1): mechanics, switched off in the shipped numbers. These need the real rules, so they live here.
 
@@ -56,16 +56,18 @@ function tickSpread(w: World): void {
 
 describe('pins with disease on and no outbreak', () => {
   it('leaves Eden seed a at 5,000 ticks bit-identical', () => {
-    const w = createWorld('a', edenPreset, rules)
-    while (w.tick < 5000) step(w, rules)
+    const haploid = noDiploid(rules)
+    const w = createWorld('a', edenPreset, haploid)
+    while (w.tick < 5000) step(w, haploid)
     expect(stateHash(w)).toBe(PIN_A_5000)
     expect(w.rng).toEqual(PIN_A_RNG)
     expect(w.disease).toBeUndefined()
   })
 
   it('leaves Eden seed b at 20,000 ticks bit-identical', { timeout: 600_000 }, () => {
-    const w = createWorld('b', edenPreset, rules)
-    while (w.tick < 20000) step(w, rules)
+    const haploid = noDiploid(rules)
+    const w = createWorld('b', edenPreset, haploid)
+    while (w.tick < 20000) step(w, haploid)
     expect(stateHash(w)).toBe(PIN_B_20000)
     expect(w.rng).toEqual(PIN_B_RNG)
   })
