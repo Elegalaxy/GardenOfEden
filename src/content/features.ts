@@ -61,7 +61,7 @@ export const FEATURES: readonly FeatureInfo[] = [
     id: 'localPrey',
     label: 'Local prey',
     summary: 'Predator cubs settle only where bots are plentiful; predators on thin ground leave.',
-    caveat: 'Not yet balance-tested.',
+    caveat: 'Fails the 60k caution bar at every setting tried (best 0.405, bar 0.41): fewer predators weaken selection for caution.',
     pickable: true,
   },
 ]
