@@ -8,6 +8,7 @@
 import { goldenHue } from './genes.ts'
 import { addRecord } from './lineage.ts'
 import { checkPerception } from './perception.ts'
+import { checkLocalPrey } from './localPrey.ts'
 import { addDen, checkEcology, checkPredatorHarm, checkPrey, startLife } from './predators.ts'
 import { checkMateChoice } from './kin.ts'
 import { checkCulture } from './culture.ts'
@@ -169,6 +170,7 @@ export function createWorld(seed: string, preset: Preset, rules: Rules): World {
   assertPositive(preset.height, 'preset height')
   if (rules.tuning.predator.ecology.enabled) checkEcology(rules.tuning.predator.ecology)
   if (rules.tuning.predator.ecology.enabled && rules.tuning.predator.prey.enabled) checkPrey(rules.tuning.predator.prey, rules.tuning.predator.maxCount)
+  if (rules.tuning.predator.ecology.enabled && rules.tuning.predator.prey.enabled && rules.tuning.predator.localPrey.enabled) checkLocalPrey(rules.tuning.predator.localPrey)
   checkPredatorTraits(rules.tuning.predator.traits)
   checkPredatorSexes(rules.tuning.predator.sexes)
   checkPredatorHarm(rules.tuning.events.predatorHarm)
@@ -268,6 +270,7 @@ export function createWorld(seed: string, preset: Preset, rules: Rules): World {
     world.ecology = { dens: [], stats: { births: 0, arrivals: 0, starved: 0, aged: 0, removed: 0 } }
     if (rules.tuning.predator.prey.enabled) world.ecology.prey = { overSince: null, left: 0 }
     if (rules.tuning.predator.sexes.enabled) world.ecology.sexes = { oneSexSince: null, mated: 0, alone: 0 }
+    if (rules.tuning.predator.prey.enabled && rules.tuning.predator.localPrey.enabled) world.ecology.local = { left: 0, blocked: 0 }
     for (const node of world.nodes) {
       if (node.kind !== 'predator') continue
       startLife(world, node, rules.tuning, 'founder', null)

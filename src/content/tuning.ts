@@ -302,6 +302,10 @@ export const tuning: Tuning = {
     // ecology.killsPerCub). If one sex has been missing for `loneAfter` ticks any predator breeds alone (the E1 rule) and the cub is the missing sex. With `crossover` a cub takes each
     // trait from its mother or its father (one draw a trait, then the usual mutation). Numbers are first guesses, not retuned. See src/sim/predatorSexes.ts.
     sexes: { enabled: false, mateRange: 120, loneAfter: 3000, killsPerCub: 3, crossover: true },
+    // Local prey (LP1 mechanics, off; works only with ecology and prey on): a cub settles, and a newcomer takes a den, only where at least `cubMin` bots are within
+    // `radius`; a predator whose home has fewer than `thinBelow` bots near for `thinAfter` ticks leaves (checked every `checkEvery` ticks). The map-wide limit stays the ceiling.
+    // The numbers are first guesses; the LP2 balance sweep is pending.
+    localPrey: { enabled: false, radius: 20, cubMin: 12, thinBelow: 4, thinAfter: 1500, checkEvery: 25 },
   },
   // Seasons (S1 mechanics, S2 retune and switch-on). Food regrowth is multiplied by
   // base + amplitude * sin(2 * pi * tick / period). `base` exists because nodes that are already full waste the

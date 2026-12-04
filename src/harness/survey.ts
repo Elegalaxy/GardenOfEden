@@ -32,6 +32,10 @@
 // that began on rough ground. `withoutTerrain` and `--no-terrain` switch it off.
 // PS1 appends `pFem pMale pMated pAlone 1sex%` last (predator sexes, `--predator-sexes` or `--set predator.sexes.enabled=true`; dashes with the rule off): females and males alive at
 // the end, cubs made by a pair and by a lone parent, and the percentage of ticks after the warmup with only one sex alive. `withoutPredatorSexes` and `--no-predator-sexes` switch it off.
+// LP1 appends `lLeft lBlock lConc` last (local prey, `--local-prey` or `--set predator.localPrey.enabled=true`): predators that left thin ground and territory spots a cub
+// rejected (dashes with the rule off), and the concentration, sampled every 500 ticks after the warmup (for every run, rule on or off): the mean over living predators of
+// the bots within `localPrey.radius` of the home divided by the bots a uniform spread would put there (bots * pi * r^2 / (w * h)); 1 is no clustering, a dash with no sample.
+// `withoutLocalPrey` and `--no-local-prey` switch the rule off.
 // `withoutFamily` gives the rules with that
 // sharing switched off, for an A/B comparison (`--no-family`); `withoutSex` gives the rules with sexes off (`--asexual`); `withoutSeasons` switches seasons off (`--no-seasons`); `withoutEcology` switches predator ecology off (`--static-predators`); `withoutCone` switches the V1 vision cone off (`--no-cone`).
 
@@ -39,6 +43,7 @@ import { isElder } from '../sim/culture.ts'
 import { stateHash } from '../sim/hash.ts'
 import { step } from '../sim/step.ts'
 import { harmOn } from '../sim/predators.ts'
+import { preyNear } from '../sim/localPrey.ts'
 import { predatorSexCounts } from '../sim/predatorSexes.ts'
 import { predatorTraitStats } from '../sim/predatorTraits.ts'
 import { onRough, roughNodes } from '../sim/terrain.ts'
@@ -111,6 +116,9 @@ export type SeedSurvey = {
   predSexes: { females: number; males: number; mated: number; alone: number; oneSexShare: number } | null
   /** Disease resistance (R1): the founders' mean, and the mean and highest resist of the bots alive at the end; null with the rule off, never activated, or nobody alive. */
   resistance: { founderMean: number; mean: number; max: number } | null
+  /** Local prey (LP1): predators that left thin ground and cub spots rejected (null with the rule off), and the mean concentration of bots around predator homes (null with no sample). */
+  localPrey: { left: number; blocked: number } | null
+  concentration: number | null
   hash: string
   /** Scripted commands the sim refused. */
   refused: string[]
@@ -218,6 +226,24 @@ export function withoutPredatorSexes(rules: Rules): Rules {
 export function withPredatorSexes(rules: Rules): Rules {
   const { predator } = rules.tuning
   return { ...rules, tuning: { ...rules.tuning, predator: { ...predator, ecology: { ...predator.ecology, enabled: true }, sexes: { ...predator.sexes, enabled: true } } } }
+}
+
+/** The same rules with local prey off: `--no-local-prey` (LP1). */
+export function withoutLocalPrey(rules: Rules): Rules {
+  const { predator } = rules.tuning
+  return { ...rules, tuning: { ...rules.tuning, predator: { ...predator, localPrey: { ...predator.localPrey, enabled: false } } } }
+}
+
+/** The same rules with local prey (and ecology and the prey rule, which it needs) on: `--local-prey` (LP1). */
+export function withLocalPrey(rules: Rules): Rules {
+  const { predator } = rules.tuning
+  return {
+    ...rules,
+    tuning: {
+      ...rules.tuning,
+      predator: { ...predator, ecology: { ...predator.ecology, enabled: true }, prey: { ...predator.prey, enabled: true }, localPrey: { ...predator.localPrey, enabled: true } },
+    },
+  }
 }
 
 /** Lags (ticks) at which the predator count is compared with the bot count (P1). */
@@ -336,6 +362,8 @@ export function surveySeed(
   let elderBotTicks = 0
   let allBotTicks = 0
   let oneSexTicks = 0
+  let concSum = 0
+  let concSamples = 0
   const gapTracker = createGapTracker()
   const gaps: number[] = []
   const botSeries: number[] = []
@@ -369,6 +397,21 @@ export function surveySeed(
           if (node.kind !== 'predator') continue
           predTicks += 1
           if (onRough(rough, node.x, node.y)) predTicksRough += 1
+        }
+      }
+      if ((world.tick - warmup) % 500 === 0 && world.bots.length > 0) {
+        const radius = rules.tuning.predator.localPrey.radius
+        const expected = (world.bots.length * Math.PI * radius * radius) / (world.width * world.height)
+        let sum = 0
+        let n = 0
+        for (const node of world.nodes) {
+          if (node.kind !== 'predator' || node.hunt === null) continue
+          sum += preyNear(world.bots, node.hunt.homeX, node.hunt.homeY, radius) / expected
+          n += 1
+        }
+        if (n > 0) {
+          concSum += sum / n
+          concSamples += 1
         }
       }
       const sexState = world.ecology?.sexes
@@ -463,6 +506,8 @@ export function surveySeed(
             oneSexShare: ticks > warmup ? (100 * oneSexTicks) / (ticks - warmup) : 0,
           },
     resistance: resistanceSummary(world, rules),
+    localPrey: world.ecology?.local === undefined ? null : { left: world.ecology.local.left, blocked: world.ecology.local.blocked },
+    concentration: concSamples === 0 ? null : concSum / concSamples,
     hash: stateHash(world),
     refused,
   }
@@ -485,7 +530,7 @@ function resistanceSummary(world: World, rules: Rules): SeedSurvey['resistance']
 }
 
 export function formatSurvey(rows: SeedSurvey[]): string {
-  const head = ['seed', 'final', 'min', 'max', 'births', 'starve', 'thirst', 'danger', 'plague', 'meteor', 'predator', 'age', 'sense', 'caution', 'reproAt', 'metab', 'sprint', 'longev', 'hardy', 'wary', 'ruin%', 'learned', 'lineage', 'pruned', 'pAge', 'fem', 'inb', 'preds', 'pMin', 'pMax', 'pBorn', 'pArr', 'pStarve', 'pAged', 'huntGap', 'idle', 'pZero', 'pCap%', 'pCorr', 'pCorrL', 'pLag', 'pLeft', 'pSense', 'pSpeed', 'pStam', 'pGen', 'pois', 'tox', 'toxK', 'inb%', 'pEvt', 'rgh%', 'pRgh%', 'sick', 'inf', 'rec', 'dis', 'taught', 'eld%', 'pFem', 'pMale', 'pMated', 'pAlone', '1sex%', 'res0', 'res', 'resMax']
+  const head = ['seed', 'final', 'min', 'max', 'births', 'starve', 'thirst', 'danger', 'plague', 'meteor', 'predator', 'age', 'sense', 'caution', 'reproAt', 'metab', 'sprint', 'longev', 'hardy', 'wary', 'ruin%', 'learned', 'lineage', 'pruned', 'pAge', 'fem', 'inb', 'preds', 'pMin', 'pMax', 'pBorn', 'pArr', 'pStarve', 'pAged', 'huntGap', 'idle', 'pZero', 'pCap%', 'pCorr', 'pCorrL', 'pLag', 'pLeft', 'pSense', 'pSpeed', 'pStam', 'pGen', 'pois', 'tox', 'toxK', 'inb%', 'pEvt', 'rgh%', 'pRgh%', 'sick', 'inf', 'rec', 'dis', 'taught', 'eld%', 'pFem', 'pMale', 'pMated', 'pAlone', '1sex%', 'res0', 'res', 'resMax', 'lLeft', 'lBlock', 'lConc']
     .map((c) => c.padStart(9))
     .join('')
   const lines = rows.map((r) =>
@@ -557,6 +602,9 @@ export function formatSurvey(rows: SeedSurvey[]): string {
       r.resistance === null ? '-' : r.resistance.founderMean.toFixed(3),
       r.resistance === null ? '-' : r.resistance.mean.toFixed(3),
       r.resistance === null ? '-' : r.resistance.max.toFixed(3),
+      r.localPrey === null ? '-' : r.localPrey.left,
+      r.localPrey === null ? '-' : r.localPrey.blocked,
+      r.concentration === null ? '-' : r.concentration.toFixed(2),
     ]
       .map((cell) => String(cell).padStart(9))
       .join(''),

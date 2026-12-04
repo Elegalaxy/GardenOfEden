@@ -13,7 +13,7 @@ export type RngStreamName = (typeof RNG_STREAM_NAMES)[number]
  * A rule that is built but off, which a new world may opt into. The order here is the canonical order (feature lists are kept
  * in it). The sim never reads this type: content turns a list into rules and a preset (src/content/features.ts).
  */
-export type WorldFeature = 'poison' | 'terrain' | 'culture' | 'predatorSexes' | 'resistance'
+export type WorldFeature = 'poison' | 'terrain' | 'culture' | 'predatorSexes' | 'resistance' | 'localPrey'
 
 /** The map size a new world may pick. The sim never reads this type: content turns it into rules and a preset (src/content/sizes.ts). */
 export type MapSizeId = 'standard' | 'large' | 'huge'
@@ -139,6 +139,8 @@ export type PredatorLife = {
   kidsKills: number
   /** The father's node id for a cub made by a pair (PS1), else absent (founders, arrivals, placed predators and lone cubs). The last key. */
   fatherId?: number
+  /** Local prey rule (LP1): the tick from which this predator's home has had too few bots near it; present only while it is thin. After `fatherId`. */
+  thinSince?: number
 }
 
 /** A predator territory marker (E1): an empty den (no predator homed within `denRadius`) is re-colonised after `recolonizeTicks`. */
@@ -158,6 +160,11 @@ export type PredatorEcology = {
    * `mated` and `alone` count cubs made by a pair and by a lone parent. The key is last and absent unless both `ecology` and `sexes` were on at creation.
    */
   sexes?: { oneSexSince: number | null; mated: number; alone: number }
+  /**
+   * Local prey rule (LP1) bookkeeping: `left` counts predators that left thin ground, `blocked` the territory spots a cub rejected for too few bots near.
+   * The key is last and absent unless `ecology`, `prey` and `localPrey` were all on at creation.
+   */
+  local?: { left: number; blocked: number }
 }
 
 /** Per-bot numbers that children inherit with a small mutation (M6). */
@@ -804,6 +811,24 @@ export type Tuning = {
       killsPerCub: number
       /** A cub's traits come from either parent (else the mother's). */
       crossover: boolean
+    }
+    /**
+     * Local prey rule (LP1; off). Acts only when `ecology.enabled` and `prey.enabled` are also true, in a world made with all three. Density is the number of
+     * bots within `radius` of a point. A cub settles only on a spot with at least `cubMin` bots near, and a newcomer takes a den only if the den has that many
+     * (waived below `prey.minCount`). A predator whose home has fewer than `thinBelow` bots near for `thinAfter` ticks leaves (checked every `checkEvery` ticks).
+     */
+    localPrey: {
+      enabled: boolean
+      /** Cells around a point in which bots are counted (above 0). */
+      radius: number
+      /** Bots a new territory or den needs near it (whole number from 0). */
+      cubMin: number
+      /** A home with fewer bots than this near it is thin (whole number from 0, at most `cubMin`). */
+      thinBelow: number
+      /** Ticks a home must stay thin before its predator may leave (whole number from 1). */
+      thinAfter: number
+      /** Ticks between checks (whole number from 1). */
+      checkEvery: number
     }
   }
   /**

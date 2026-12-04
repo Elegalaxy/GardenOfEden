@@ -239,6 +239,18 @@ export function noPredatorSexes(rules: Rules): Rules {
   return { ...rules, tuning: { ...rules.tuning, predator: { ...predator, sexes: { ...predator.sexes, enabled: false } } } }
 }
 
+/** Local prey (LP1) switched on (ecology and the prey rule too, which it needs), with optional number overrides (it is off in the shipped numbers). */
+export function withLocalPrey(rules: Rules, over: Partial<Rules['tuning']['predator']['localPrey']> = {}): Rules {
+  const { predator } = rules.tuning
+  return {
+    ...rules,
+    tuning: {
+      ...rules.tuning,
+      predator: { ...predator, ecology: { ...predator.ecology, enabled: true }, prey: { ...predator.prey, enabled: true }, localPrey: { ...predator.localPrey, ...over, enabled: true } },
+    },
+  }
+}
+
 /** Disease resistance (R1) switched on, with optional number overrides (it is off in the shipped numbers). */
 export function withDiseaseResistance(rules: Rules, over: Partial<Rules['tuning']['resistance']> = {}): Rules {
   return { ...rules, tuning: { ...rules.tuning, resistance: { ...rules.tuning.resistance, enabled: true, ...over } } }

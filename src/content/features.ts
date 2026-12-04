@@ -57,6 +57,13 @@ export const FEATURES: readonly FeatureInfo[] = [
     caveat: 'Missed the floor for the drop in shelters by 0.9 points. Needs an outbreak (key I): nothing happens before one.',
     pickable: true,
   },
+  {
+    id: 'localPrey',
+    label: 'Local prey',
+    summary: 'Predator cubs settle only where bots are plentiful; predators on thin ground leave.',
+    caveat: 'Not yet balance-tested.',
+    pickable: true,
+  },
 ]
 
 const POISON: Partial<Tuning['poison']> = { enabled: true, toxicCount: 2, damagePerUnit: 3 }
@@ -74,6 +81,8 @@ const TERRAIN_DISCS: NonNullable<Preset['terrain']> = [
 const CULTURE: Partial<Tuning['culture']> = { enabled: true, perLesson: 3, teachEvery: 50, teachRadius: 3, teachKinds: ['water', 'shelter'], beyondSense: false }
 
 const PREDATOR_SEXES: Partial<Tuning['predator']['sexes']> = { enabled: true, mateRange: 145, loneAfter: 1500, killsPerCub: 2, crossover: true }
+
+const LOCAL_PREY: Partial<Tuning['predator']['localPrey']> = { enabled: true }
 
 const RESISTANCE: Partial<Tuning['resistance']> = {
   enabled: true,
@@ -103,6 +112,9 @@ const APPLY: Record<WorldFeature, (tuning: Tuning) => void> = {
   },
   resistance: (tuning) => {
     tuning.resistance = { ...tuning.resistance, ...structuredClone(RESISTANCE) }
+  },
+  localPrey: (tuning) => {
+    tuning.predator.localPrey = { ...tuning.predator.localPrey, ...structuredClone(LOCAL_PREY) }
   },
 }
 

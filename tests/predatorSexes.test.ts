@@ -104,7 +104,7 @@ describe('sexes off equals before PS1', () => {
   it('ships off with the first-guess numbers, within the checks', () => {
     expect(sx).toEqual({ enabled: false, mateRange: 120, loneAfter: 3000, killsPerCub: 3, crossover: true })
     expect(() => checkPredatorSexes(sx)).not.toThrow()
-    expect(Object.keys(pt).slice(-1)).toEqual(['sexes'])
+    expect(Object.keys(pt).slice(-2)).toEqual(['sexes', 'localPrey'])
   })
 })
 

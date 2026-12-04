@@ -57,8 +57,17 @@
 // cub is the missing sex. A cub of a pair records `life.fatherId`; with `crossover` its traits take each value from either parent (`crossPredatorTraits`: 3 + 6
 // draws instead of 6) and its generation is the higher of the two parents' plus 1. The prey rule's leaving step skips the only predator of its sex unless nobody
 // else can leave. With the rule off none of this runs and every path is as before.
+//
+// Local prey (LP1, `Tuning.predator.localPrey`, off; see localPrey.ts; acts only with ecology and the prey rule on and in a world made with all three, whose
+// `ecology.local` holds `left` and `blocked`). Density is the bots within `radius` of a point; the map-wide limit stays the ceiling. A cub's territory try
+// that passes the spacing check is rejected (`blocked`) when fewer than `cubMin` bots are near it; it takes no extra draw. On ticks that are a multiple of
+// `checkEvery`, right after the prey rule's leaving step, each non-placed predator whose home has fewer than `thinBelow` bots near gets `life.thinSince` (kept
+// while it stays thin, deleted when it is not); of those thin for `thinAfter` ticks the lowest-energy one (ties lowest id, PS1 skipping the only predator of its
+// sex first) leaves with a `left` log event, at most one per check and never below `prey.minCount`. A due den gets its newcomer only on a check tick and only
+// if the den has `cubMin` bots near, a test waived while the count is under `prey.minCount`. No draws.
 
 import { atan2, cos, hypot, sin } from './exactMath.ts'
+import { localPreyOn, preyNear } from './localPrey.ts'
 import { coneFactor } from './perception.ts'
 import { findMate, lastOfSex, predatorAutoSex, predatorSexCounts, sexesOn, startSex } from './predatorSexes.ts'
 import { crossPredatorTraits, DEFAULT_PREDATOR_TRAITS, inheritPredatorTraits, predatorDrain, predatorTrait, startTraits, traitsOn } from './predatorTraits.ts'
@@ -436,6 +445,37 @@ export function predatorLife(world: World, rules: Rules): void {
     }
   }
 
+  // Local prey (LP1): a predator on thin ground for long enough leaves, one per check. No draws.
+  const local = localPreyOn(world, tuning) ? ecology.local : undefined
+  const lp = tuning.predator.localPrey
+  if (local !== undefined && world.tick % lp.checkEvery === 0) {
+    let living = 0
+    for (const node of world.nodes) if (node.kind === 'predator') living += 1
+    for (const node of world.nodes) {
+      const life = node.hunt?.life
+      if (node.kind !== 'predator' || node.hunt === null || life === undefined) continue
+      if (life.origin !== 'placed' && preyNear(world.bots, node.hunt.homeX, node.hunt.homeY, lp.radius) < lp.thinBelow) life.thinSince ??= world.tick
+      else delete life.thinSince
+    }
+    if (living - 1 >= tuning.predator.prey.minCount) {
+      let leaver: WorldNode | null = null
+      for (let pass = sexes ? 0 : 1; pass < 2 && leaver === null; pass += 1) {
+        for (const node of world.nodes) {
+          const life = node.hunt?.life
+          if (node.kind !== 'predator' || life === undefined || life.thinSince === undefined || world.tick - life.thinSince < lp.thinAfter) continue
+          if (pass === 0 && lastOfSex(world.nodes, node)) continue
+          if (leaver === null || life.energy < (leaver.hunt?.life?.energy ?? Infinity)) leaver = node
+        }
+      }
+      if (leaver !== null) {
+        const id = leaver.id
+        logPredator(world, tuning, leaver, 'left')
+        world.nodes = world.nodes.filter((node) => node.id !== id)
+        local.left += 1
+      }
+    }
+  }
+
   // Sexes (PS1): note the tick from which only one sex is alive (null while both are, or nobody is).
   const sexState = sexes ? ecology.sexes : undefined
   if (sexState !== undefined) {
@@ -477,6 +517,11 @@ export function predatorLife(world: World, rules: Rules): void {
       if (x < eco.homeMargin || y < eco.homeMargin || x > world.width - eco.homeMargin || y > world.height - eco.homeMargin) continue
       if (insideShelter(shelters, x, y)) continue
       if (homes.some((home) => hypot(home.x - x, home.y - y) < eco.homeSpacing)) continue
+      // LP1: a territory needs bots near it.
+      if (local !== undefined && preyNear(world.bots, x, y, lp.radius) < lp.cubMin) {
+        local.blocked += 1
+        continue
+      }
       const fatherTraits = mate?.hunt?.traits
       let childTraits = null
       if (traitsOn(world, tuning) && hunt.traits !== undefined) {
@@ -528,6 +573,8 @@ export function predatorLife(world: World, rules: Rules): void {
       continue
     }
     if (world.tick - den.vacantSince < eco.recolonizeTicks || count >= limit) continue
+    // LP1: a newcomer comes only on a check tick and only to a den with bots near it (waived while under the minimum count).
+    if (local !== undefined && (world.tick % lp.checkEvery !== 0 || (count >= tuning.predator.prey.minCount && preyNear(world.bots, den.x, den.y, lp.radius) < lp.cubMin))) continue
     const edge = nearestEdgePoint(world, den.x, den.y)
     const newcomer = makeNode(world.nextId, 'predator', edge.x, edge.y, rules.nodeDefs.predator)
     world.nextId += 1
