@@ -14,10 +14,11 @@ import { checkMateChoice } from './kin.ts'
 import { checkCulture } from './culture.ts'
 import { checkDisease } from './disease.ts'
 import { checkResistance } from './resistance.ts'
+import { checkDiploid, homozygous } from './diploid.ts'
 import { checkPoison, markToxic } from './poison.ts'
 import { checkPredatorSexes, predatorAutoSex, sexesOn, startSex } from './predatorSexes.ts'
 import { checkPredatorTraits, DEFAULT_PREDATOR_TRAITS, startTraits, traitsOn } from './predatorTraits.ts'
-import { createRng, nextFloat } from './rng.ts'
+import { createRng, deriveStream, nextFloat } from './rng.ts'
 import { checkScript } from './scenario.ts'
 import { checkTerrain } from './terrain.ts'
 import { meanTraits } from './traits.ts'
@@ -179,6 +180,7 @@ export function createWorld(seed: string, preset: Preset, rules: Rules): World {
   checkDisease(rules.tuning.disease)
   checkCulture(rules.tuning.culture)
   checkResistance(rules.tuning.resistance)
+  checkDiploid(rules.tuning)
   checkTerrain(rules.tuning.terrain)
   checkMateChoice(rules.tuning.mateChoice)
   checkScript(preset)
@@ -242,6 +244,7 @@ export function createWorld(seed: string, preset: Preset, rules: Rules): World {
     const bot = makeBot(world.nextId, spec.x, spec.y, heading, rules, founderIndex % 2 === 0 ? 'female' : 'male', goldenHue(founderIndex))
     founderIndex += 1
     world.bots.push(bot)
+    if (rules.tuning.diploid.enabled) bot.alleles = homozygous(bot.traits)
     addRecord(world, bot.id, null, null, bot.sex, bot.generation, bot.traits, bot.hue)
     world.nextId += 1
   }
@@ -252,6 +255,7 @@ export function createWorld(seed: string, preset: Preset, rules: Rules): World {
     const bot = makeBot(world.nextId, x, y, heading, rules, founderIndex % 2 === 0 ? 'female' : 'male', goldenHue(founderIndex))
     founderIndex += 1
     world.bots.push(bot)
+    if (rules.tuning.diploid.enabled) bot.alleles = homozygous(bot.traits)
     addRecord(world, bot.id, null, null, bot.sex, bot.generation, bot.traits, bot.hue)
     world.nextId += 1
   }
@@ -283,5 +287,7 @@ export function createWorld(seed: string, preset: Preset, rules: Rules): World {
   world.samples.push(takeSample(world))
   // Scenario script: a private copy of the pending entries, added last so the key stays last and plain worlds are untouched.
   if (preset.script?.length) world.script = preset.script.map((entry) => ({ tick: entry.tick, cmd: { ...entry.cmd } }))
+  // Diploid genes (D1): its own inheritance stream, not one of the named ones (diploid.ts); absent with the rule off.
+  if (rules.tuning.diploid.enabled) world.diploid = { stream: deriveStream(seed, 'diploid') }
   return world
 }

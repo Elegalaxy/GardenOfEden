@@ -35,6 +35,8 @@
 // That is 28 draws per sexual child and 19 per asexual child (whose sex is autoSex, no draw).
 // Disease resistance (R1, resistance.ts): once `World.resistance` exists a child also takes 3 draws (sexual) or 2 (asexual) from that world's own
 // resistance stream, none from the named streams.
+// Diploid genes (D1, diploid.ts): with `World.diploid` the child's traits are expressed from alleles inherited with 48 (sexual) or 32 (asexual) draws from that
+// world's own diploid stream; the birth stream then takes only angle, reach, heading and the sex draw (sexual), and the crossover and mutation draws above are skipped.
 // Longevity (M22) scales the child's `lifespan` and, through `fertilityAt`'s scale, every age threshold of its fertility.
 // A child inherits traits (crossed, then mutated), clamped into the bounds in `tuning.mutation`.
 // Its bloodline hue (genes.ts, M20) comes from the separate `gene` stream: two draws per sexual child, one per asexual child.
@@ -43,6 +45,7 @@
 // see family.ts); that draws no random numbers. Each child also gets a lineage record, and both
 // parents' records count one more child (lineage.ts).
 
+import { homozygous, expressAll, inheritAlleles } from './diploid.ts'
 import { cos, sin } from './exactMath.ts'
 import { inheritFromParents, inheritMemory } from './family.ts'
 import { childHue } from './genes.ts'
@@ -52,7 +55,7 @@ import { nextFloat } from './rng.ts'
 import { distance } from './perception.ts'
 import { inheritResist } from './resistance.ts'
 import { crossTraits, mutateTraits } from './traits.ts'
-import type { Bot, MemoryEntry, Sex, Tuning, Traits, World } from './types.ts'
+import type { Alleles, Bot, MemoryEntry, Sex, Tuning, Traits, World } from './types.ts'
 import { autoSex, pushEvent } from './world.ts'
 
 const TWO_PI = Math.PI * 2
@@ -71,6 +74,10 @@ export type Conception = {
   resist?: number
   /** The father's resistance (R1); present only with a father and a resistance world. */
   fatherResist?: number
+  /** The mother's alleles (D1); present only in a diploid world. */
+  alleles?: Alleles
+  /** The father's alleles (D1); present only with a father in a diploid world. */
+  fatherAlleles?: Alleles
   /** The mother's bloodline hue (M20). */
   hue: number
   /** The father's hue; null when sex is off. */
@@ -143,6 +150,7 @@ export function conceive(bot: Bot, inShelter: boolean, hasRoom: boolean, tuning:
     energy,
   }
   if (bot.resist !== undefined) conception.resist = bot.resist
+  if (bot.alleles !== undefined) conception.alleles = bot.alleles
   return conception
 }
 
@@ -198,6 +206,8 @@ export function pairMates(candidates: readonly Bot[], roomLeft: number, tuning: 
     }
     if (female.resist !== undefined) conception.resist = female.resist
     if (male.resist !== undefined) conception.fatherResist = male.resist
+    if (female.alleles !== undefined) conception.alleles = female.alleles
+    if (male.alleles !== undefined) conception.fatherAlleles = male.alleles
     conception.energy = payMother(female, tuning)
     payFather(male, tuning)
     conceptions.push(conception)
@@ -214,14 +224,24 @@ export function spawnChildren(world: World, conceptions: Conception[], tuning: T
     const reach = nextFloat(stream) * tuning.bot.spawnSpread
     const heading = nextFloat(stream) * TWO_PI
     let sex: Sex
-    let crossed = c.traits
-    if (c.fatherTraits !== null) {
-      sex = nextFloat(stream) < tuning.sex.femaleChance ? 'female' : 'male'
-      crossed = crossTraits(c.traits, c.fatherTraits, stream)
+    let traits: Traits
+    let alleles: Alleles | undefined
+    if (world.diploid !== undefined) {
+      // Diploid genes (D1): the birth stream takes only the sex here; the alleles come from the world's own diploid stream (diploid.ts).
+      sex = c.fatherTraits !== null ? (nextFloat(stream) < tuning.sex.femaleChance ? 'female' : 'male') : autoSex(world.bots)
+      const fatherAlleles = c.fatherTraits === null ? null : (c.fatherAlleles ?? homozygous(c.fatherTraits))
+      alleles = inheritAlleles(c.alleles ?? homozygous(c.traits), fatherAlleles, tuning, world.diploid.stream)
+      traits = expressAll(alleles, tuning.diploid.dominance)
     } else {
-      sex = autoSex(world.bots)
+      let crossed = c.traits
+      if (c.fatherTraits !== null) {
+        sex = nextFloat(stream) < tuning.sex.femaleChance ? 'female' : 'male'
+        crossed = crossTraits(c.traits, c.fatherTraits, stream)
+      } else {
+        sex = autoSex(world.bots)
+      }
+      traits = mutateTraits(crossed, tuning.mutation, stream)
     }
-    const traits = mutateTraits(crossed, tuning.mutation, stream)
     // Bloodline hue (M20): from the separate `gene` stream, so the birth draws above are untouched.
     const hue = childHue(c.hue, c.fatherHue, tuning, world.rng.gene)
     // Inbreeding (M18): scored from the parents' lineage records, no draw.
@@ -264,6 +284,8 @@ export function spawnChildren(world: World, conceptions: Conception[], tuning: T
     if (world.resistance !== undefined) {
       child.resist = inheritResist(c.resist ?? 1, c.fatherId === null ? null : (c.fatherResist ?? 1), tuning.resistance, world.resistance.stream)
     }
+    // Diploid genes (D1): last key of the bot.
+    if (alleles !== undefined) child.alleles = alleles
     world.familyLearned += child.memory.length
     world.nextId += 1
     world.bots.push(child)

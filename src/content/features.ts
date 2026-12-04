@@ -64,6 +64,13 @@ export const FEATURES: readonly FeatureInfo[] = [
     caveat: 'Fails the 60k caution bar at every setting tried (best 0.405, bar 0.41): fewer predators weaken selection for caution.',
     pickable: true,
   },
+  {
+    id: 'diploid',
+    label: 'Diploid genes',
+    summary: 'Each gene has two alleles, one from each parent; a dominant allele can hide a recessive one.',
+    caveat: 'Not yet balance-tested.',
+    pickable: true,
+  },
 ]
 
 const POISON: Partial<Tuning['poison']> = { enabled: true, toxicCount: 2, damagePerUnit: 3 }
@@ -83,6 +90,8 @@ const CULTURE: Partial<Tuning['culture']> = { enabled: true, perLesson: 3, teach
 const PREDATOR_SEXES: Partial<Tuning['predator']['sexes']> = { enabled: true, mateRange: 145, loneAfter: 1500, killsPerCub: 2, crossover: true }
 
 const LOCAL_PREY: Partial<Tuning['predator']['localPrey']> = { enabled: true }
+
+const DIPLOID: Partial<Tuning['diploid']> = { enabled: true }
 
 const RESISTANCE: Partial<Tuning['resistance']> = {
   enabled: true,
@@ -115,6 +124,9 @@ const APPLY: Record<WorldFeature, (tuning: Tuning) => void> = {
   },
   localPrey: (tuning) => {
     tuning.predator.localPrey = { ...tuning.predator.localPrey, ...structuredClone(LOCAL_PREY) }
+  },
+  diploid: (tuning) => {
+    tuning.diploid = { ...tuning.diploid, ...structuredClone(DIPLOID) }
   },
 }
 

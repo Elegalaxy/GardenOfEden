@@ -13,7 +13,7 @@ export type RngStreamName = (typeof RNG_STREAM_NAMES)[number]
  * A rule that is built but off, which a new world may opt into. The order here is the canonical order (feature lists are kept
  * in it). The sim never reads this type: content turns a list into rules and a preset (src/content/features.ts).
  */
-export type WorldFeature = 'poison' | 'terrain' | 'culture' | 'predatorSexes' | 'resistance' | 'localPrey'
+export type WorldFeature = 'poison' | 'terrain' | 'culture' | 'predatorSexes' | 'resistance' | 'localPrey' | 'diploid'
 
 /** The map size a new world may pick. The sim never reads this type: content turns it into rules and a preset (src/content/sizes.ts). */
 export type MapSizeId = 'standard' | 'large' | 'huge'
@@ -244,7 +244,12 @@ export type Bot = {
   resist?: number
   /** Disease (D1): present only while the bot is exposed, sick or immune (deleted when it clears). Last key. */
   illness?: Illness
+  /** Diploid genes (D1): the two alleles of every trait (index 0 from the mother, 1 from the father); `traits` is their expressed value. Present only in a world with `World.diploid` (diploid.ts). Last key. */
+  alleles?: Alleles
 }
+
+/** Diploid genes (D1): the two alleles of each trait, index 0 the mother's and 1 the father's. */
+export type Alleles = Record<TraitName, [number, number]>
 
 /**
  * Disease state of one bot (D1, disease.ts). `exposed`: `dose` counts ticks in contact with a sick bot (`until` unused, 0);
@@ -403,6 +408,8 @@ export type World = {
   script?: ScriptEntry[]
   /** Disease resistance (R1): created lazily at the first outbreak with `tuning.resistance.enabled` (resistance.ts), never before, so a run with no outbreak hashes as before. Last key. */
   resistance?: { stream: RngStream; founderMean: number; activatedTick: number }
+  /** Diploid genes (D1): the inheritance stream (`deriveStream(seed, 'diploid')`, not one of the named streams). Present only when `tuning.diploid.enabled` at creation. Last key. */
+  diploid?: { stream: RngStream }
 }
 
 /** Numbers for one kind of node, applied by createWorld and by the placeNode command. */
@@ -950,6 +957,18 @@ export type Tuning = {
     mutation: { rate: number; strength: number }
     damageWeight: number
     centred: boolean
+  }
+  /**
+   * Diploid genes (D1, off): every trait has two alleles, one from each parent, and the bot's `traits` value is expressed from them:
+   * `lo + dominance * (hi - lo)` with lo / hi the smaller / larger allele (0.5 blends them, 1 lets the larger allele win, 0 the smaller). Mutation
+   * works on each allele like the haploid one with its strength times `mutationScale`. `hetTolerance` is the relative gap above which the
+   * harness counts a gene as heterozygous. Own RNG stream (`World.diploid`). See diploid.ts.
+   */
+  diploid: {
+    enabled: boolean
+    dominance: Record<TraitName, number>
+    mutationScale: number
+    hetTolerance: number
   }
 }
 

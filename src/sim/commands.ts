@@ -19,6 +19,7 @@
 // A placed bot takes whichever sex there are fewer of among the living bots (a tie gives female; no draw),
 // so the command itself carries no sex.
 
+import { homozygous } from './diploid.ts'
 import { hypot } from './exactMath.ts'
 import { addRecord } from './lineage.ts'
 import { nextFloat } from './rng.ts'
@@ -143,6 +144,7 @@ export function applyCommand(world: World, rules: Rules, cmd: Command, record = 
       // New ids are the largest so far, so pushing keeps `bots` in ascending id order.
       const bot = makeBot(id, cmd.x, cmd.y, heading, rules, cmd.sex ?? autoSex(world.bots), goldenHue(id))
       if (world.resistance !== undefined) bot.resist = 1
+      if (world.diploid !== undefined) bot.alleles = homozygous(bot.traits)
       world.bots.push(bot)
       addRecord(world, id, null, null, bot.sex, bot.generation, bot.traits, bot.hue)
       pushEvent(world, tuning, {

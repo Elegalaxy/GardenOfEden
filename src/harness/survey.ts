@@ -36,10 +36,14 @@
 // rejected (dashes with the rule off), and the concentration, sampled every 500 ticks after the warmup (for every run, rule on or off): the mean over living predators of
 // the bots within `localPrey.radius` of the home divided by the bots a uniform spread would put there (bots * pi * r^2 / (w * h)); 1 is no clustering, a dash with no sample.
 // `withoutLocalPrey` and `--no-local-prey` switch the rule off.
+// D1 (diploid genes) appends `het% carr% cSD` last: the percentage of (bot, trait) pairs whose two alleles differ by more than `diploid.hetTolerance` of the expressed value, the percentage
+// of living bots with such a hidden pair on a gene whose dominance is not 0.5 (dashes with diploid off; `--diploid`, `--set diploid.enabled=true` or `--feature diploid` switch it on, `withoutDiploid` and `--no-diploid` off),
+// and the standard deviation of caution among the bots alive at the end (for every run, diploid or not; a dash with nobody alive).
 // `withoutFamily` gives the rules with that
 // sharing switched off, for an A/B comparison (`--no-family`); `withoutSex` gives the rules with sexes off (`--asexual`); `withoutSeasons` switches seasons off (`--no-seasons`); `withoutEcology` switches predator ecology off (`--static-predators`); `withoutCone` switches the V1 vision cone off (`--no-cone`).
 
 import { isElder } from '../sim/culture.ts'
+import { diploidStats } from '../sim/diploid.ts'
 import { stateHash } from '../sim/hash.ts'
 import { step } from '../sim/step.ts'
 import { harmOn } from '../sim/predators.ts'
@@ -119,6 +123,10 @@ export type SeedSurvey = {
   /** Local prey (LP1): predators that left thin ground and cub spots rejected (null with the rule off), and the mean concentration of bots around predator homes (null with no sample). */
   localPrey: { left: number; blocked: number } | null
   concentration: number | null
+  /** Diploid genes (D1): percentage of heterozygous (bot, trait) pairs and of bots carrying a hidden allele on the living bots; null with the rule off. */
+  diploid: { het: number; carriers: number } | null
+  /** Standard deviation of caution among the bots alive at the end; null with nobody alive. */
+  cautionSd: number | null
   hash: string
   /** Scripted commands the sim refused. */
   refused: string[]
@@ -189,6 +197,16 @@ export function withoutPoison(rules: Rules): Rules {
 /** The same rules with culture off: `--no-culture` (C1). */
 export function withoutCulture(rules: Rules): Rules {
   return { ...rules, tuning: { ...rules.tuning, culture: { ...rules.tuning.culture, enabled: false } } }
+}
+
+/** The same rules with diploid genes off: `--no-diploid` (D1). */
+export function withoutDiploid(rules: Rules): Rules {
+  return { ...rules, tuning: { ...rules.tuning, diploid: { ...rules.tuning.diploid, enabled: false } } }
+}
+
+/** The same rules with diploid genes on: `--diploid` (D1). */
+export function withDiploid(rules: Rules): Rules {
+  return { ...rules, tuning: { ...rules.tuning, diploid: { ...rules.tuning.diploid, enabled: true } } }
 }
 
 /** The same rules with disease resistance off: `--no-resistance` (R1). */
@@ -508,9 +526,28 @@ export function surveySeed(
     resistance: resistanceSummary(world, rules),
     localPrey: world.ecology?.local === undefined ? null : { left: world.ecology.local.left, blocked: world.ecology.local.blocked },
     concentration: concSamples === 0 ? null : concSum / concSamples,
+    diploid: world.diploid === undefined ? null : diploidPercent(world, rules),
+    cautionSd: cautionSd(world),
     hash: stateHash(world),
     refused,
   }
+}
+
+/** Heterozygosity and carrier shares of the living bots as percentages (D1). */
+function diploidPercent(world: World, rules: Rules): { het: number; carriers: number } {
+  const stats = diploidStats(world.bots, rules.tuning)
+  return { het: 100 * stats.het, carriers: 100 * stats.carriers }
+}
+
+/** Population standard deviation of caution among the living bots; null with none. */
+function cautionSd(world: World): number | null {
+  if (world.bots.length === 0) return null
+  let sum = 0
+  for (const bot of world.bots) sum += bot.traits.caution
+  const mean = sum / world.bots.length
+  let sq = 0
+  for (const bot of world.bots) sq += (bot.traits.caution - mean) * (bot.traits.caution - mean)
+  return Math.sqrt(sq / world.bots.length)
 }
 
 /** Founder mean, living mean and living max of `resist`; null with the rule off, before the first outbreak, or with no bot alive. */
@@ -530,7 +567,7 @@ function resistanceSummary(world: World, rules: Rules): SeedSurvey['resistance']
 }
 
 export function formatSurvey(rows: SeedSurvey[]): string {
-  const head = ['seed', 'final', 'min', 'max', 'births', 'starve', 'thirst', 'danger', 'plague', 'meteor', 'predator', 'age', 'sense', 'caution', 'reproAt', 'metab', 'sprint', 'longev', 'hardy', 'wary', 'ruin%', 'learned', 'lineage', 'pruned', 'pAge', 'fem', 'inb', 'preds', 'pMin', 'pMax', 'pBorn', 'pArr', 'pStarve', 'pAged', 'huntGap', 'idle', 'pZero', 'pCap%', 'pCorr', 'pCorrL', 'pLag', 'pLeft', 'pSense', 'pSpeed', 'pStam', 'pGen', 'pois', 'tox', 'toxK', 'inb%', 'pEvt', 'rgh%', 'pRgh%', 'sick', 'inf', 'rec', 'dis', 'taught', 'eld%', 'pFem', 'pMale', 'pMated', 'pAlone', '1sex%', 'res0', 'res', 'resMax', 'lLeft', 'lBlock', 'lConc']
+  const head = ['seed', 'final', 'min', 'max', 'births', 'starve', 'thirst', 'danger', 'plague', 'meteor', 'predator', 'age', 'sense', 'caution', 'reproAt', 'metab', 'sprint', 'longev', 'hardy', 'wary', 'ruin%', 'learned', 'lineage', 'pruned', 'pAge', 'fem', 'inb', 'preds', 'pMin', 'pMax', 'pBorn', 'pArr', 'pStarve', 'pAged', 'huntGap', 'idle', 'pZero', 'pCap%', 'pCorr', 'pCorrL', 'pLag', 'pLeft', 'pSense', 'pSpeed', 'pStam', 'pGen', 'pois', 'tox', 'toxK', 'inb%', 'pEvt', 'rgh%', 'pRgh%', 'sick', 'inf', 'rec', 'dis', 'taught', 'eld%', 'pFem', 'pMale', 'pMated', 'pAlone', '1sex%', 'res0', 'res', 'resMax', 'lLeft', 'lBlock', 'lConc', 'het%', 'carr%', 'cSD']
     .map((c) => c.padStart(9))
     .join('')
   const lines = rows.map((r) =>
@@ -605,6 +642,9 @@ export function formatSurvey(rows: SeedSurvey[]): string {
       r.localPrey === null ? '-' : r.localPrey.left,
       r.localPrey === null ? '-' : r.localPrey.blocked,
       r.concentration === null ? '-' : r.concentration.toFixed(2),
+      r.diploid === null ? '-' : r.diploid.het.toFixed(1),
+      r.diploid === null ? '-' : r.diploid.carriers.toFixed(1),
+      r.cautionSd === null ? '-' : r.cautionSd.toFixed(3),
     ]
       .map((cell) => String(cell).padStart(9))
       .join(''),

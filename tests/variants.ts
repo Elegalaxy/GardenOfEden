@@ -251,6 +251,16 @@ export function withLocalPrey(rules: Rules, over: Partial<Rules['tuning']['preda
   }
 }
 
+/** Diploid genes (D1) switched on, with optional number overrides (it is off in the shipped numbers). */
+export function withDiploid(rules: Rules, over: Partial<Rules['tuning']['diploid']> = {}): Rules {
+  return { ...rules, tuning: { ...rules.tuning, diploid: { ...rules.tuning.diploid, ...over, enabled: true } } }
+}
+
+/** Diploid genes forced off (the shipped state). */
+export function noDiploid(rules: Rules): Rules {
+  return { ...rules, tuning: { ...rules.tuning, diploid: { ...rules.tuning.diploid, enabled: false } } }
+}
+
 /** Disease resistance (R1) switched on, with optional number overrides (it is off in the shipped numbers). */
 export function withDiseaseResistance(rules: Rules, over: Partial<Rules['tuning']['resistance']> = {}): Rules {
   return { ...rules, tuning: { ...rules.tuning, resistance: { ...rules.tuning.resistance, enabled: true, ...over } } }
