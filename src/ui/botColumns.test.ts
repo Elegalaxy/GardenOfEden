@@ -123,6 +123,22 @@ describe('packBots / unpackBots', () => {
     expect(out[0]!.x).toBe(0.1 + 0.2)
   })
 
+  it('carries the species column only when asked, and unpacks it onto the bots it names', () => {
+    const w = createWorld('species-cols', edenPreset, rules)
+    const [a, b, c] = w.bots
+    const column = { groupOf: new Map([[a!.id, 1], [b!.id, 1]]), sizeOf: new Map([[a!.id, 2], [b!.id, 2]]) }
+    const packed = packBots(w.bots, column)
+    expect(packed.species).toHaveLength(w.bots.length * 2)
+    expect(packedBuffers(packed)).toHaveLength(3)
+    const out = unpackBots(packed)
+    expect(out[0]).toMatchObject({ speciesGroup: 1, speciesSize: 2 })
+    expect(out[1]).toMatchObject({ speciesGroup: 1, speciesSize: 2 })
+    expect('speciesGroup' in out[2]!).toBe(false)
+    expect(c).toBeDefined()
+    expect(packBots(w.bots).species).toBeUndefined()
+    expect('speciesGroup' in unpackBots(packBots(w.bots))[0]!).toBe(false)
+  })
+
   it('handles an empty list', () => {
     const packed = packBots([])
     expect(packed.count).toBe(0)

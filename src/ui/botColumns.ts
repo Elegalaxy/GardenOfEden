@@ -13,9 +13,13 @@
 //        (index into `INTENT_KINDS`), intent target id (-1 = none), memoryCount, learnedCount,
 //        fatherId (-1 = none), sex (index into `SEX_CODES`), lifespan, illness (D3: 0 none, 1 exposed, 2 sick, 3 immune).
 //        These are whole numbers (ids and ticks), so Int32 is exact up to 2,147,483,647.
+//   species (SP1, optional third array, only in a world with speciation): Int32, 2 per bot in the same row order: the species group (lowest member id, -1 outside any) and its size.
 
 import type { Bot, IntentKind, Sex } from '../sim/types.ts'
 import type { IllnessStage, PackedBots, ViewBot } from './protocol.ts'
+
+/** The species of each bot in a frame (SP1): bot id to its group (lowest member id) and the group's size. Only bots in a counted species are in the maps. */
+export type SpeciesColumn = { groupOf: ReadonlyMap<number, number>; sizeOf: ReadonlyMap<number, number> }
 
 /** The code of each intent kind in the packed data is its index here. */
 export const INTENT_KINDS: readonly IntentKind[] = ['wander', 'seekFood', 'seekWater', 'flee', 'rest', 'reproduce', 'seekMate']
@@ -30,10 +34,11 @@ export const F64_STRIDE = 18
 export const I32_STRIDE = 13
 
 /** Packs bots (any list of bots with a memory) into typed arrays. */
-export function packBots(bots: readonly Bot[]): PackedBots {
+export function packBots(bots: readonly Bot[], species: SpeciesColumn | null = null): PackedBots {
   const count = bots.length
   const f64 = new Float64Array(count * F64_STRIDE)
   const i32 = new Int32Array(count * I32_STRIDE)
+  const speciesColumn = species === null ? undefined : new Int32Array(count * 2)
   for (let i = 0; i < count; i += 1) {
     const bot = bots[i]!
     const f = i * F64_STRIDE
@@ -71,13 +76,17 @@ export function packBots(bots: readonly Bot[]): PackedBots {
     i32[n + 10] = SEX_CODES.indexOf(bot.sex)
     i32[n + 11] = bot.lifespan
     i32[n + 12] = bot.illness === undefined ? 0 : ILLNESS_STAGES.indexOf(bot.illness.stage) + 1
+    if (speciesColumn !== undefined && species !== null) {
+      speciesColumn[i * 2] = species.groupOf.get(bot.id) ?? -1
+      speciesColumn[i * 2 + 1] = species.sizeOf.get(bot.id) ?? 0
+    }
   }
-  return { count, f64, i32 }
+  return speciesColumn === undefined ? { count, f64, i32 } : { count, f64, i32, species: speciesColumn }
 }
 
 /** Builds the page's `ViewBot` objects from packed rows. Fresh objects on every call. */
 export function unpackBots(packed: PackedBots): ViewBot[] {
-  const { count, f64, i32 } = packed
+  const { count, f64, i32, species } = packed
   const out: ViewBot[] = new Array<ViewBot>(count)
   for (let i = 0; i < count; i += 1) {
     const f = i * F64_STRIDE
@@ -119,6 +128,7 @@ export function unpackBots(packed: PackedBots): ViewBot[] {
       memoryCount: i32[n + 7]!,
       learnedCount: i32[n + 8]!,
       ...(illness === 0 ? {} : { illnessStage: ILLNESS_STAGES[illness - 1]! }),
+      ...(species === undefined || species[i * 2]! < 0 ? {} : { speciesGroup: species[i * 2]!, speciesSize: species[i * 2 + 1]! }),
     }
   }
   return out
@@ -126,5 +136,7 @@ export function unpackBots(packed: PackedBots): ViewBot[] {
 
 /** The buffers of a packed set, for a postMessage / structuredClone transfer list. */
 export function packedBuffers(packed: PackedBots): ArrayBuffer[] {
-  return [packed.f64.buffer as ArrayBuffer, packed.i32.buffer as ArrayBuffer]
+  const list = [packed.f64.buffer as ArrayBuffer, packed.i32.buffer as ArrayBuffer]
+  if (packed.species !== undefined) list.push(packed.species.buffer as ArrayBuffer)
+  return list
 }

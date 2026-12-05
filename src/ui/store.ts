@@ -779,9 +779,9 @@ export function setBotColour(next: Partial<BotColour>): void {
   publish()
 }
 
-/** The C key: plain, bloodline, sex, trait, round again. */
+/** The C key: plain, bloodline, sex, trait, illness, round again (Species too in a run with speciation). */
 export function cycleBotColour(): void {
-  setBotColour({ mode: nextBotColourMode(botColour.mode) })
+  setBotColour({ mode: nextBotColourMode(botColour.mode, view.features.includes('speciation')) })
 }
 
 /** How many bots or nodes a click of a placement tool places. */

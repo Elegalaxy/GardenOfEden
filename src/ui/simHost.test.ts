@@ -94,6 +94,20 @@ describe('experimental rules', () => {
     expect(host.world.nodes).toEqual([])
   })
 
+  it('sends species only in a speciation world, with one group column row per bot', () => {
+    const host = makeHost()
+    const frame = framesOf(host.handle({ type: 'reset', seed: 'feat', features: ['speciation'] }))[0]!
+    expect(frame.fast.species).not.toBeNull()
+    expect(frame.fast.bots.species).toBeDefined()
+    expect(frame.fast.bots.species!.length).toBe(frame.fast.bots.count * 2)
+    // The founders are identical, so they form one group of everyone, named by the lowest id.
+    expect(frame.fast.species!.count).toBe(1)
+    expect(frame.fast.species!.largestShare).toBe(1)
+    const plain = framesOf(host.handle({ type: 'reset', seed: 'feat' }))[0]!
+    expect(plain.fast.species).toBeNull()
+    expect(plain.fast.bots.species).toBeUndefined()
+  })
+
   it('sends resistance figures only once an outbreak has woken the gene', () => {
     const host = makeHost()
     expect(framesOf(host.handle({ type: 'reset', seed: 'feat', features: ['resistance'] }))[0]!.fast.resistance).toBeNull()

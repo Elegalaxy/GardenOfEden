@@ -323,6 +323,14 @@ export function roughGroundNote(terrain: Pick<Tuning['terrain'], 'botSpeedMult' 
     : `${bots} walk at ${percent(terrain.botSpeedMult)}, predators at ${percent(terrain.predatorSpeedMult)}`
 }
 
+/** Species among the living (SP1): "3 · largest 62%". */
+export function speciesLabel(stats: { count: number; largestShare: number }): string {
+  return `${stats.count} · largest ${Math.round(100 * stats.largestShare)}%`
+}
+
+export const SPECIES_HELP =
+  "Breeding groups: bots whose genes are close enough to mate with each other, counted when a group has at least a few members. Recounted about every 250 ticks. The largest share is that group's part of everyone alive."
+
 export function inbredBirthsLabel(inbred: number, births: number): string {
   if (births <= 0) return '—'
   return `${((100 * inbred) / births).toFixed(1)}%`

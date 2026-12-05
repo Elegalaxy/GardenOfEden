@@ -7,16 +7,20 @@
 //   sex       females a warm gold dot, males a cool blue diamond (the shape is the second cue).
 //   trait     one trait on a 5-step sequential ramp (dim violet to bright yellow) over the living
 //             population's lowest to highest value. The legend prints those two numbers.
+//   species   (only in a world with speciation, SP1) the bot's breeding group: every bot of a species shares one colour, bloodlineColour of the golden-angle hue of the
+//             group's lowest member id. A bot outside any species (a group smaller than minClusterSize) is drawn in the neutral tan of a healthy bot. The map key and the
+//             Inspector print the group size, so the colour is never the only cue.
 //   illness   the bot's disease stage: healthy a calm tan, exposed amber, sick red-orange, immune teal (each at
 //             least 3:1 against the map). The map's illness rings and dot (render.ts drawIllness) stay on in every
 //             mode, so the stage is told apart by shape too.
 // Colour is never the only cue: sex has a shape, illness has its rings, and the legend and the inspector print the numbers.
 
+import { goldenHue } from '../sim/genes.ts'
 import { TRAIT_NAMES } from '../sim/traits.ts'
 import type { Bot, TraitName } from '../sim/types.ts'
 import type { IllnessStage } from './protocol.ts'
 
-export const BOT_COLOUR_MODES = ['plain', 'bloodline', 'sex', 'trait', 'illness'] as const
+export const BOT_COLOUR_MODES = ['plain', 'bloodline', 'sex', 'trait', 'illness', 'species'] as const
 export type BotColourMode = (typeof BOT_COLOUR_MODES)[number]
 
 export const BOT_COLOUR_LABEL: Record<BotColourMode, string> = {
@@ -25,6 +29,7 @@ export const BOT_COLOUR_LABEL: Record<BotColourMode, string> = {
   sex: 'Sex',
   trait: 'Trait',
   illness: 'Illness',
+  species: 'Species',
 }
 
 /** The colour setting the page keeps: a mode, and which trait the `trait` mode shows. */
@@ -45,11 +50,18 @@ export const ILLNESS_FILL: Record<IllnessStage, string> = { exposed: '#ffb020', 
 
 export type TraitRange = { min: number; max: number }
 
-export type ColourBot = Pick<Bot, 'hue' | 'sex' | 'traits'> & { illnessStage?: IllnessStage }
+export type ColourBot = Pick<Bot, 'hue' | 'sex' | 'traits'> & { illnessStage?: IllnessStage; speciesGroup?: number }
 
-/** The next mode in the cycle plain, bloodline, sex, trait, illness, plain (the C key). */
-export function nextBotColourMode(mode: BotColourMode): BotColourMode {
-  return BOT_COLOUR_MODES[(BOT_COLOUR_MODES.indexOf(mode) + 1) % BOT_COLOUR_MODES.length]!
+/** The modes a run offers: all of them, except Species unless the run has speciation. */
+export function colourModesFor(hasSpecies: boolean): readonly BotColourMode[] {
+  return hasSpecies ? BOT_COLOUR_MODES : BOT_COLOUR_MODES.filter((mode) => mode !== 'species')
+}
+
+/** The next mode in the cycle plain, bloodline, sex, trait, illness, (species,) plain (the C key); Species only when the run has speciation. */
+export function nextBotColourMode(mode: BotColourMode, hasSpecies = false): BotColourMode {
+  const modes = colourModesFor(hasSpecies)
+  const at = modes.indexOf(mode)
+  return modes[(at + 1) % modes.length]!
 }
 
 /** Whether a key press is the colour key (C on its own: not with Ctrl, Alt, Meta or Shift). The caller still ignores presses while typing. */
@@ -97,6 +109,8 @@ export function botFill(bot: ColourBot, mode: BotColourMode, trait: TraitName, r
       return TRAIT_RAMP[rampStep(bot.traits[trait], range)]!
     case 'illness':
       return bot.illnessStage === undefined ? HEALTHY_FILL : ILLNESS_FILL[bot.illnessStage]
+    case 'species':
+      return bot.speciesGroup === undefined ? HEALTHY_FILL : bloodlineColour(goldenHue(bot.speciesGroup))
   }
 }
 

@@ -15,7 +15,7 @@
 import type { MapSizeId, Bot, World, WorldFeature } from '../sim/types.ts'
 import { unpackBots } from './botColumns.ts'
 import { transferListOf } from './protocol.ts'
-import type { Frame, ResistanceStats, ViewBot } from './protocol.ts'
+import type { Frame, ResistanceStats, SpeciesStats, ViewBot } from './protocol.ts'
 import { buildFrame } from './simHost.ts'
 
 export type ViewWorld = Pick<
@@ -52,6 +52,8 @@ export type ViewWorld = Pick<
   lineageLength: number
   /** Resistance among the living (experimental rules); absent while the gene is latent. */
   resistanceStats?: ResistanceStats
+  /** Species among the living (SP1); absent in a world without speciation. */
+  speciesStats?: SpeciesStats
 }
 
 function fresh(frame: Frame): ViewWorld {
@@ -84,6 +86,7 @@ function fresh(frame: Frame): ViewWorld {
     ...(fast.disease === null ? {} : { disease: fast.disease }),
     ...(fast.resistance === null ? {} : { resistanceStats: fast.resistance }),
     ...(fast.culture === null ? {} : { culture: fast.culture }),
+    ...(fast.species === null ? {} : { speciesStats: fast.species }),
   }
 }
 
@@ -110,6 +113,8 @@ export function applyFrame(view: ViewWorld | null, frame: Frame): ViewWorld {
   else view.resistanceStats = fast.resistance
   if (fast.culture === null) delete view.culture
   else view.culture = fast.culture
+  if (fast.species === null) delete view.speciesStats
+  else view.speciesStats = fast.species
   if (slow !== null) {
     view.samples = slow.samples
     view.log = slow.log

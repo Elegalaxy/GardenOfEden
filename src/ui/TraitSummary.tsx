@@ -9,7 +9,7 @@
 import { tuning } from '../content/index.ts'
 import { PREDATOR_TRAIT_NAMES, predatorTraitStats } from '../sim/predatorTraits.ts'
 import { TRAIT_NAMES, traitStats } from '../sim/traits.ts'
-import { INBRED_BIRTHS_HELP, LATENT_RESISTANCE, PREDATOR_TRAIT_HELP, PREDATOR_TRAIT_LABEL, TRAIT_HELP, TRAIT_LABEL, inbredBirthsLabel, resistanceSummary } from './labels.ts'
+import { INBRED_BIRTHS_HELP, LATENT_RESISTANCE, SPECIES_HELP, speciesLabel, PREDATOR_TRAIT_HELP, PREDATOR_TRAIT_LABEL, TRAIT_HELP, TRAIT_LABEL, inbredBirthsLabel, resistanceSummary } from './labels.ts'
 import { multiplierText } from './predatorInfo.ts'
 import { useRunTuning, useWorldStore } from './store.ts'
 import { fractionOf, traitNumber } from './traitMath.ts'
@@ -46,6 +46,12 @@ export function TraitSummary() {
           {inbredBirthsLabel(world.inbredBirths, world.totalBirths)}
         </span>
       </p>
+      {run.speciation.enabled && (
+        <p className="trait-sexes trait-rule" title={SPECIES_HELP}>
+          <span className="trait-sexes-label">Species</span>{' '}
+          <span className="figure trait-sexes-value">{world.speciesStats === undefined ? '—' : speciesLabel(world.speciesStats)}</span>
+        </p>
+      )}
       {run.resistance.enabled && (
         <p
           className="trait-sexes trait-rule"

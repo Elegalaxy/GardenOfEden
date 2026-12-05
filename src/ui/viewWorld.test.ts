@@ -43,6 +43,20 @@ const run = (world: World, runId = 0): Frame['run'] => ({
   height: world.height,
 })
 
+describe('ViewWorld species', () => {
+  it('carries the species stats and bot groups of a frame, and drops them with the rule', () => {
+    const world = busyWorld()
+    const run0 = run(world)
+    const ids = world.bots.map((bot) => bot.id)
+    const species = { count: 1, largestShare: 0.5, groupOf: new Map([[ids[0]!, ids[0]!]]), sizeOf: new Map([[ids[0]!, 1]]) }
+    const view = applyFrame(null, buildFrame(world, run0, null, true, species))
+    expect(view.speciesStats).toEqual({ count: 1, largestShare: 0.5 })
+    expect(view.bots[0]).toMatchObject({ speciesGroup: ids[0], speciesSize: 1 })
+    applyFrame(view, buildFrame(world, run0, null, false))
+    expect(view.speciesStats).toBeUndefined()
+  })
+})
+
 describe('ViewWorld', () => {
   const world = busyWorld()
   const view = toViewWorld(world, 'eden')

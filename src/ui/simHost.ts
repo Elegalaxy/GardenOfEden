@@ -31,6 +31,8 @@ import { step } from '../sim/step.ts'
 import type { MapSizeId, Rules, World, WorldFeature } from '../sim/types.ts'
 import { createWorld } from '../sim/world.ts'
 import { packBots } from './botColumns.ts'
+import type { SpeciesColumn } from './botColumns.ts'
+import { speciesClusters } from '../sim/species.ts'
 import { findBot } from './geometry.ts'
 import { HEAT_LAYERS, HEAT_RANGES, createHeat, observeWorld, snapshotHeat } from './heat.ts'
 import type { HeatGrid, HeatLayer, HeatRange } from './heat.ts'
@@ -104,18 +106,24 @@ function resistanceStats(world: World): ResistanceStats | null {
   return { founderMean: world.resistance.founderMean, mean: count === 0 ? null : sum / count, max }
 }
 
+/** The species of a world with speciation (SP1), as the worker last measured them (see `createSimHost`). */
+export type SpeciesView = SpeciesColumn & { count: number; largestShare: number }
+
+/** How often (ticks) the worker re-measures the species; between times it reuses the last grouping for the bots that are still alive. */
+export const SPECIES_EVERY = 250
+
 /**
  * The frame for a world as it stands. The parts are the world's own objects (not copies), except the bots,
  * which are packed into fresh typed arrays; posting the frame (structured clone, with `transferListOf` for the
  * arrays) is what separates the rest from the live world.
  */
-export function buildFrame(world: World, run: RunInfo, selectedId: number | null, slow: boolean): Frame {
+export function buildFrame(world: World, run: RunInfo, selectedId: number | null, slow: boolean, species: SpeciesView | null = null): Frame {
   return {
     run,
     fast: {
       tick: world.tick,
       nodes: world.nodes,
-      bots: packBots(world.bots),
+      bots: packBots(world.bots, species),
       events: world.events,
       totalBirths: world.totalBirths,
       inbredBirths: world.inbredBirths,
@@ -128,6 +136,7 @@ export function buildFrame(world: World, run: RunInfo, selectedId: number | null
       disease: world.disease === undefined ? null : { infected: world.disease.infected, recovered: world.disease.recovered },
       resistance: resistanceStats(world),
       culture: world.culture === undefined ? null : { taught: world.culture.taught },
+      species: species === null ? null : { count: species.count, largestShare: species.largestShare },
     },
     slow: slow
       ? {
@@ -198,11 +207,23 @@ export function createSimHost(options: HostOptions = {}): SimHost {
     return [{ type: 'heatSnapshot', heat: snapshotHeat(heat, heatLayer, heatRange, runId) }]
   }
 
+  /** The species of the world now (SP1), measured at most every `SPECIES_EVERY` ticks and again after a new run or a jump back in time; null without the rule. */
+  let speciesCache: { world: World; tick: number; view: SpeciesView } | null = null
+  const speciesNow = (): SpeciesView | null => {
+    if (!activeRules.tuning.speciation.enabled) return null
+    const cached = speciesCache
+    if (cached === null || cached.world !== world || world.tick < cached.tick || world.tick - cached.tick >= SPECIES_EVERY) {
+      const clusters = speciesClusters(world.bots, activeRules.tuning)
+      speciesCache = { world, tick: world.tick, view: { count: clusters.count, largestShare: clusters.largestShare, groupOf: clusters.groupOf, sizeOf: clusters.sizeOf } }
+    }
+    return speciesCache!.view
+  }
+
   const frame = (forceSlow: boolean): Frame => {
     const t = now()
     const slow = forceSlow || t - lastSlowAt >= slowIntervalMs
     if (slow) lastSlowAt = t
-    return buildFrame(world, { runId, seed: world.seed, presetId, features, size, width: world.width, height: world.height }, selectedId, slow)
+    return buildFrame(world, { runId, seed: world.seed, presetId, features, size, width: world.width, height: world.height }, selectedId, slow, speciesNow())
   }
 
   const kept = (message: string): string => `${message} Your current run was kept.`

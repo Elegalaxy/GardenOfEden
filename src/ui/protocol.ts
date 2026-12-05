@@ -71,6 +71,10 @@ export type ViewBot = Omit<Bot, 'memory' | 'illness' | 'resist'> & {
   memoryCount: number
   /** ...of which were learned from a parent or child. */
   learnedCount: number
+  /** Speciation (SP1): the lowest id of the bot's species, absent outside any species or without the rule. */
+  speciesGroup?: number
+  /** ...and the size of that species. */
+  speciesSize?: number
 }
 
 /**
@@ -81,7 +85,12 @@ export type PackedBots = {
   count: number
   f64: Float64Array
   i32: Int32Array
+  /** Speciation (SP1), only in a world with the rule on: two numbers per bot, in the same order: its species group (the lowest member id, -1 outside any species) and the group's size (0 outside). */
+  species?: Int32Array
 }
+
+/** Species among the living (SP1): the groups of at least `minClusterSize` bots, and the largest group's share of the living (0 to 1). */
+export type SpeciesStats = { count: number; largestShare: number }
 
 /** Which run the frame is from, and the few facts that never change within one. */
 export type RunInfo = {
@@ -124,6 +133,8 @@ export type FastData = {
   resistance: ResistanceStats | null
   /** Places elders have taught so far (experimental rules), or null in a world made without them. */
   culture: { taught: number } | null
+  /** Species (SP1), refreshed every 250 ticks, or null in a world made without speciation. Small, so it rides every frame. */
+  species: SpeciesStats | null
 }
 
 /** Sent at most about four times a second, when paused, and right after a command, a selection or a new run. */
@@ -195,5 +206,8 @@ export type FromWorker =
 /** The ArrayBuffers a message carries that should be transferred (moved, not copied) when it is posted: a frame's packed bots. */
 export function transferListOf(msg: FromWorker): ArrayBuffer[] {
   if (msg.type !== 'frame') return []
-  return [msg.frame.fast.bots.f64.buffer as ArrayBuffer, msg.frame.fast.bots.i32.buffer as ArrayBuffer]
+  const { bots } = msg.frame.fast
+  const list = [bots.f64.buffer as ArrayBuffer, bots.i32.buffer as ArrayBuffer]
+  if (bots.species !== undefined) list.push(bots.species.buffer as ArrayBuffer)
+  return list
 }

@@ -11,6 +11,7 @@ import {
   TRAIT_RAMP,
   bloodlineColour,
   botFill,
+  colourModesFor,
   botShape,
   isBotColourKey,
   nextBotColourMode,
@@ -18,6 +19,7 @@ import {
   traitRange,
 } from './botColour.ts'
 import type { ColourBot } from './botColour.ts'
+import { goldenHue } from '../sim/genes.ts'
 
 const traits = { senseRadius: 6, caution: 0.5, reproThreshold: 65, metabolism: 1, sprint: 1, longevity: 1, hardiness: 1, wariness: 1 }
 const bot = (over: Partial<ColourBot> = {}): ColourBot => ({ hue: 100, sex: 'female', traits, ...over })
@@ -45,11 +47,19 @@ function hslToHex(h: number, s: number, l: number): string {
 
 describe('mode cycle and key', () => {
   it('cycles plain, bloodline, sex, trait, illness, plain', () => {
-    expect(BOT_COLOUR_MODES).toEqual(['plain', 'bloodline', 'sex', 'trait', 'illness'])
+    expect(BOT_COLOUR_MODES).toEqual(['plain', 'bloodline', 'sex', 'trait', 'illness', 'species'])
     expect(nextBotColourMode('plain')).toBe('bloodline')
     expect(nextBotColourMode('trait')).toBe('illness')
     expect(nextBotColourMode('illness')).toBe('plain')
     expect(BOT_COLOUR_LABEL.illness).toBe('Illness')
+  })
+
+  it('offers Species, and cycles to it, only in a run with speciation', () => {
+    expect(colourModesFor(false)).toEqual(['plain', 'bloodline', 'sex', 'trait', 'illness'])
+    expect(colourModesFor(true)).toEqual(BOT_COLOUR_MODES)
+    expect(nextBotColourMode('illness', true)).toBe('species')
+    expect(nextBotColourMode('species', true)).toBe('plain')
+    expect(nextBotColourMode('species')).toBe('plain')
   })
 
   it('takes C on its own only', () => {
@@ -110,6 +120,21 @@ describe('traitRange and rampStep', () => {
   it('uses the middle step when everyone is equal or there is no range', () => {
     expect(rampStep(3, { min: 3, max: 3 })).toBe(2)
     expect(rampStep(3, null)).toBe(2)
+  })
+})
+
+describe('species mode', () => {
+  it('gives one colour per group, the golden-angle bloodline colour of its lowest id', () => {
+    const fill = (speciesGroup?: number): string => botFill(bot(speciesGroup === undefined ? {} : { speciesGroup }), 'species', 'caution', null)
+    expect(fill(4)).toBe(bloodlineColour(goldenHue(4)))
+    expect(fill(4)).toBe(fill(4))
+    expect(fill(4)).not.toBe(fill(7))
+  })
+
+  it('draws a bot in no species in the neutral tan, and ignores the group in other modes', () => {
+    expect(botFill(bot(), 'species', 'caution', null)).toBe(HEALTHY_FILL)
+    expect(botFill(bot({ speciesGroup: 4 }), 'plain', 'caution', null)).toBe(PLAIN_FILL)
+    expect(botShape(bot({ sex: 'male', speciesGroup: 4 }), 'species')).toBe('circle')
   })
 })
 

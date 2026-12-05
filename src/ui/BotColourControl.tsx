@@ -9,7 +9,7 @@ import { TRAIT_NAMES } from '../sim/traits.ts'
 import type { TraitName } from '../sim/types.ts'
 import {
   BOT_COLOUR_LABEL,
-  BOT_COLOUR_MODES,
+  colourModesFor,
   FEMALE_FILL,
   HEALTHY_FILL,
   ILLNESS_FILL,
@@ -23,6 +23,7 @@ import type { BotColourMode } from './botColour.ts'
 import { outbreakSummary } from './eventInfo.ts'
 import { TRAIT_LABEL, formatTrait } from './labels.ts'
 import { cycleBotColour, setBotColour, useStoreValue } from './store.ts'
+import { speciesLabel } from './labels.ts'
 import { isTypingTarget } from './typing.ts'
 
 /** A few hues across the wheel, for the bloodline legend. */
@@ -30,6 +31,7 @@ const SAMPLE_HUES = [0, 45, 100, 160, 205, 255, 310]
 
 function Legend({ mode, trait }: { mode: BotColourMode; trait: TraitName }) {
   const bots = useStoreValue((s) => s.world.bots)
+  const stats = useStoreValue((s) => s.world.speciesStats)
   if (mode === 'plain') {
     return <p className="colour-legend">All bots the same colour. Pick a mode to tell families, sexes or a trait apart.</p>
   }
@@ -54,6 +56,19 @@ function Legend({ mode, trait }: { mode: BotColourMode; trait: TraitName }) {
         <span className="colour-sex">
           <span style={{ color: MALE_FILL }} aria-hidden="true">◆</span> male
         </span>
+      </p>
+    )
+  }
+  if (mode === 'species') {
+    return (
+      <p className="colour-legend" title="Bots whose genes are close enough to breed share a colour; the Inspector prints the size of a bot's species.">
+        <span className="colour-ramp" aria-hidden="true">
+          {SAMPLE_HUES.map((hue) => (
+            <span key={hue} className="colour-step" style={{ backgroundColor: bloodlineColour(hue) }} />
+          ))}
+        </span>
+        One colour a species. Tan = in no species yet.
+        <span className="colour-note figure">{stats === undefined ? '' : speciesLabel(stats)}</span>
       </p>
     )
   }
@@ -99,6 +114,13 @@ function Legend({ mode, trait }: { mode: BotColourMode; trait: TraitName }) {
 
 export function BotColourControl() {
   const { mode, trait } = useStoreValue((s) => s.botColour)
+  const hasSpecies = useStoreValue((s) => s.world.features.includes('speciation'))
+  const modes = colourModesFor(hasSpecies)
+
+  // A world without speciation has no Species mode: fall back to plain if the page was left on it.
+  useEffect(() => {
+    if (mode === 'species' && !hasSpecies) setBotColour({ mode: 'plain' })
+  }, [mode, hasSpecies])
 
   useEffect(() => {
     const onKeyDown = (event: globalThis.KeyboardEvent): void => {
@@ -112,28 +134,28 @@ export function BotColourControl() {
 
   // Radio group: one tab stop (the checked one), arrows move and choose, Home and End jump.
   const move = (event: KeyboardEvent<HTMLDivElement>): void => {
-    const index = BOT_COLOUR_MODES.indexOf(mode)
+    const index = modes.indexOf(mode)
     let next = index
     switch (event.key) {
       case 'ArrowRight':
       case 'ArrowDown':
-        next = (index + 1) % BOT_COLOUR_MODES.length
+        next = (index + 1) % modes.length
         break
       case 'ArrowLeft':
       case 'ArrowUp':
-        next = (index - 1 + BOT_COLOUR_MODES.length) % BOT_COLOUR_MODES.length
+        next = (index - 1 + modes.length) % modes.length
         break
       case 'Home':
         next = 0
         break
       case 'End':
-        next = BOT_COLOUR_MODES.length - 1
+        next = modes.length - 1
         break
       default:
         return
     }
     event.preventDefault()
-    setBotColour({ mode: BOT_COLOUR_MODES[next]! })
+    setBotColour({ mode: modes[next]! })
     const group = event.currentTarget
     queueMicrotask(() => group.querySelectorAll<HTMLButtonElement>('[role="radio"]')[next]?.focus())
   }
@@ -145,7 +167,7 @@ export function BotColourControl() {
           Colour bots by
         </span>
         <div className="heat-group" role="radiogroup" aria-labelledby="colour-label" onKeyDown={move}>
-          {BOT_COLOUR_MODES.map((option) => (
+          {modes.map((option) => (
             <button
               key={option}
               type="button"

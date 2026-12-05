@@ -5,6 +5,7 @@
 
 import type { ReactNode } from 'react'
 import { tuning } from '../content/index.ts'
+import { goldenHue } from '../sim/genes.ts'
 import { findMate } from '../sim/predatorSexes.ts'
 import { predatorTrait } from '../sim/predatorTraits.ts'
 import { ruinDecayRate } from '../sim/ruins.ts'
@@ -172,6 +173,17 @@ function BotDetails({ bot, world }: { bot: ViewBot; world: ViewWorld }) {
         <Row label="Bloodline">
           <HueSwatch hue={bot.hue} /> {hueLabel(bot.hue)}
         </Row>
+        {run.speciation.enabled && (
+          <Row label="Species group" title="The breeding group this bot belongs to: bots whose genes are close enough to mate, linked in a chain. 'none yet' means its group is smaller than the minimum or was not counted yet (recounted about every 250 ticks).">
+            {bot.speciesGroup === undefined || bot.speciesSize === undefined ? (
+              'none yet'
+            ) : (
+              <>
+                <HueSwatch hue={goldenHue(bot.speciesGroup)} /> <span className="figure">{bot.speciesSize} bots</span>
+              </>
+            )}
+          </Row>
+        )}
         <Row label="Sex">{bot.sex === 'female' ? 'Female' : 'Male'}</Row>
         <Row label="Generation">{bot.generation}</Row>
         <Row label="Goal">{intentLabel(intent.kind, target)}</Row>

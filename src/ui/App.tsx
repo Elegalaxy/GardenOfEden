@@ -113,6 +113,12 @@ function Legend() {
           <span className="legend-note">inherited, wakes at the first outbreak; no map mark, see the Inspector</span>
         </li>
       )}
+      {run.speciation.enabled && (
+        <li>
+          <span className="key key-rule" aria-hidden="true">S</span> Speciation
+          <span className="legend-note">far-apart genes will not mate; colour a bot by Species to see the groups; no map mark otherwise</span>
+        </li>
+      )}
       <li>
         <span className="key key-bot" aria-hidden="true" /> Bot
         <span className="legend-note">small = child, ringed = fleeing; colour: see Bot colour</span>
