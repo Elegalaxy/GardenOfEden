@@ -65,7 +65,7 @@ function Meter({ label, value, max, low }: { label: string; value: number; max: 
 }
 
 /** A trait row: the bot's value, and how far it is from the average of the living population (the bot itself included). */
-function TraitRow({ name, bot, mean }: { name: TraitName; bot: ViewBot; mean: number }) {
+function TraitRow({ name, bot, mean, alleles }: { name: TraitName; bot: ViewBot; mean: number; alleles?: readonly [number, number] }) {
   const delta = bot.traits[name] - mean
   const trend = trendOf(name, delta)
   return (
@@ -77,6 +77,12 @@ function TraitRow({ name, bot, mean }: { name: TraitName; bot: ViewBot; mean: nu
           <span aria-hidden="true">{TREND_GLYPH[trend]}</span>{' '}
           {trend === 'flat' ? 'average' : `${signedDelta(name, delta)} vs avg`}
         </span>
+        {alleles !== undefined && Math.abs(alleles[0] - alleles[1]) > tuning.diploid.hetTolerance * Math.abs(bot.traits[name]) && (
+          <span className="trait-alleles" title="Two different copies of this gene, one from each parent (mother's first). The bot shows the value the pair expresses.">
+            {' '}
+            · copies {formatTrait(name, alleles[0])} / {formatTrait(name, alleles[1])}
+          </span>
+        )}
       </dd>
     </div>
   )
@@ -238,7 +244,7 @@ function BotDetails({ bot, world }: { bot: ViewBot; world: ViewWorld }) {
       <h4>Traits</h4>
       <dl className="kv">
         {TRAIT_NAMES.map((name) => (
-          <TraitRow key={name} name={name} bot={bot} mean={mean[name]} />
+          <TraitRow key={name} name={name} bot={bot} mean={mean[name]} alleles={full?.alleles?.[name]} />
         ))}
         <div className="kv-row" title={SIGHT_HELP}>
           <dt>Sight</dt>

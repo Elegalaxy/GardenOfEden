@@ -163,6 +163,17 @@ describe('applyFrame', () => {
     expect(first.samples.length).toBeGreaterThan(samples.length)
   })
 
+  it('carries the alleles of the selected bot in the slow frame (diploid is on in Eden; the Inspector reads them), not in the packed bots', () => {
+    const world = createWorld('alleles', edenPreset, rules)
+    for (let i = 0; i < 1500; i += 1) step(world, rules)
+    const born = world.bots.find((bot) => bot.parentId !== null)
+    expect(born).toBeDefined()
+    const view = applyFrame(null, structuredClone(buildFrame(world, run(world), born!.id, true)))
+    expect(view.selectedBot?.alleles).toEqual(born!.alleles)
+    expect(view.selectedBot?.alleles).toBeDefined()
+    expect((view.bots.find((bot) => bot.id === born!.id) as { alleles?: unknown }).alleles).toBeUndefined()
+  })
+
   it('starts a new ViewWorld for a frame from another run, and for no view', () => {
     const world = createWorld('apply', edenPreset, rules)
     const first = toViewWorld(world, 'eden')
