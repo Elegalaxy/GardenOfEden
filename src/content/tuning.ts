@@ -364,5 +364,5 @@ export const tuning: Tuning = {
   speciation: { enabled: false, maxDistance: 0.12, minClusterSize: 5 },
   // Home ranges (TR1, off in Eden, pickable per new world): each bot keeps its birthplace as home; a wandering bot farther than `homeRadius` cells from home turns toward it by at most `pull`
   // radians per wander step. Settings of the feature live in features.ts. Draws nothing extra. See src/sim/territory.ts.
-  territory: { enabled: false, homeRadius: 12, pull: 0.3 },
+  territory: { enabled: false, homeRadius: 32, pull: 0.08 },
 }

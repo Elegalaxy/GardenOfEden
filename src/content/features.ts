@@ -75,7 +75,7 @@ export const FEATURES: readonly FeatureInfo[] = [
     id: 'territory',
     label: 'Home ranges',
     summary: 'Every bot keeps its birthplace as a home: when it wanders far from it, it drifts back, so families settle in neighbourhoods.',
-    caveat: 'Not yet swept.',
+    caveat: 'Passes the 20,000 and 60,000-tick bars only with a wide home radius (32 cells) and a gentle pull (0.08): tighter or stronger settings cost population or caution. The rule leaves a faint mark: bots born near each other are slightly alike in genes (positive home-gene link), nothing like separate tribes or species.',
     pickable: true,
   },
 ]
@@ -98,7 +98,7 @@ const PREDATOR_SEXES: Partial<Tuning['predator']['sexes']> = { enabled: true, ma
 
 const SPECIATION: Partial<Tuning['speciation']> = { enabled: true, maxDistance: 0.12, minClusterSize: 5 }
 
-const TERRITORY: Partial<Tuning['territory']> = { enabled: true, homeRadius: 12, pull: 0.3 }
+const TERRITORY: Partial<Tuning['territory']> = { enabled: true, homeRadius: 32, pull: 0.08 }
 
 const LOCAL_PREY: Partial<Tuning['predator']['localPrey']> = { enabled: true }
 

@@ -68,18 +68,18 @@ describe('homes', () => {
     expect(a.rng.ai).toEqual(b.rng.ai)
   })
   it('a bot far from home drifts back over time', () => {
-    const w = createWorld('a', edenPreset, on)
+    const strong: Rules = { ...on, tuning: { ...on.tuning, territory: { enabled: true, homeRadius: 12, pull: 0.5 } } }
+    const w = createWorld('a', edenPreset, strong)
     const bot = w.bots[0]!
-    bot.intent = { kind: 'wander', targetId: null }
     const home = { x: bot.x, y: bot.y }
     bot.home = home
     bot.x = Math.min(w.width - 1, home.x + 40)
     bot.px = bot.x
     bot.heading = 0
     const start = Math.hypot(bot.x - home.x, bot.y - home.y)
-    for (let i = 0; i < 30; i += 1) {
+    for (let i = 0; i < 60; i += 1) {
       bot.intent = { kind: 'wander', targetId: null }
-      act(w, bot, on, new Map())
+      act(w, bot, strong, new Map())
     }
     expect(Math.hypot(bot.x - home.x, bot.y - home.y)).toBeLessThan(start)
   })

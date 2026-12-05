@@ -95,7 +95,7 @@ describe('what a feature changes', () => {
     expect(tuning.predator.sexes).toEqual({ enabled: true, mateRange: 145, loneAfter: 1500, killsPerCub: 2, crossover: true })
     expect(tuning.predator.localPrey).toEqual({ ...rules.tuning.predator.localPrey, enabled: true })
     expect(tuning.speciation).toEqual({ enabled: true, maxDistance: 0.12, minClusterSize: 5 })
-    expect(tuning.territory).toEqual({ enabled: true, homeRadius: 12, pull: 0.3 })
+    expect(tuning.territory).toEqual({ enabled: true, homeRadius: 32, pull: 0.08 })
     expect(tuning.resistance).toEqual({
       ...rules.tuning.resistance,
       enabled: true,
