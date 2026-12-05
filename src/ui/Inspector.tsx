@@ -15,7 +15,7 @@ import { revealFamily } from './familyFocus.ts'
 import { findBot, findNode } from './geometry.ts'
 import { MULTIPLIER_GLYPH, denFor, isPredatorEnd, loneBreeding, predatorEventSentence, originText, predatorCounts, predatorLifeInfo, predatorTraitRows } from './predatorInfo.ts'
 import type { PredatorLifeInfo } from './predatorInfo.ts'
-import { FERTILITY_PHASE_LABEL, KIND_LABEL, TRAIT_HELP, TRAIT_LABEL, causeSentence, fertilityLabel, formatPoint, illnessLabel, formatTrait, hueLabel, inbreedingLabel, intentLabel, memoryCapacity, predatorActivity, SIGHT_HELP, sightText, toxicText, LATENT_RESISTANCE, resistanceText, teachingStage } from './labels.ts'
+import { FERTILITY_PHASE_LABEL, KIND_LABEL, TRAIT_HELP, TRAIT_LABEL, causeSentence, fertilityLabel, formatPoint, illnessLabel, formatTrait, hueLabel, inbreedingLabel, intentLabel, memoryCapacity, predatorActivity, SIGHT_HELP, sightText, toxicText, LATENT_RESISTANCE, resistanceText, teachingStage, homeDistanceLabel } from './labels.ts'
 import { MemoryList } from './MemoryList.tsx'
 import { select, useRunTuning, useWorldStore } from './store.ts'
 import { toolInfo } from './tools.ts'
@@ -23,6 +23,7 @@ import type { ViewBot } from './protocol.ts'
 import type { Selection } from './tools.ts'
 import type { ViewWorld } from './viewWorld.ts'
 import { HueSwatch } from './HueSwatch.tsx'
+import { homeBlock } from './botColour.ts'
 import { TREND_GLYPH, signedDelta, trendOf } from './traitMath.ts'
 
 const cone = tuning.perception.cone
@@ -180,6 +181,17 @@ function BotDetails({ bot, world }: { bot: ViewBot; world: ViewWorld }) {
             ) : (
               <>
                 <HueSwatch hue={goldenHue(bot.speciesGroup)} /> <span className="figure">{bot.speciesSize} bots</span>
+              </>
+            )}
+          </Row>
+        )}
+        {run.territory.enabled && (
+          <Row label="Home" title="Where this bot was born. It keeps its home for life; when it wanders more than the home radius away, it drifts back toward it.">
+            {bot.home === undefined ? (
+              'none'
+            ) : (
+              <>
+                <HueSwatch hue={goldenHue(homeBlock(bot.home))} /> <span className="figure">{homeDistanceLabel(bot)} {homeDistanceLabel(bot) === '1' ? 'cell' : 'cells'} away</span>
               </>
             )}
           </Row>

@@ -23,7 +23,7 @@ import type { BotColourMode } from './botColour.ts'
 import { outbreakSummary } from './eventInfo.ts'
 import { TRAIT_LABEL, formatTrait } from './labels.ts'
 import { cycleBotColour, setBotColour, useStoreValue } from './store.ts'
-import { speciesLabel } from './labels.ts'
+import { homeLinkLabel, speciesLabel } from './labels.ts'
 import { isTypingTarget } from './typing.ts'
 
 /** A few hues across the wheel, for the bloodline legend. */
@@ -32,6 +32,7 @@ const SAMPLE_HUES = [0, 45, 100, 160, 205, 255, 310]
 function Legend({ mode, trait }: { mode: BotColourMode; trait: TraitName }) {
   const bots = useStoreValue((s) => s.world.bots)
   const stats = useStoreValue((s) => s.world.speciesStats)
+  const homeLink = useStoreValue((s) => s.world.homeLink)
   if (mode === 'plain') {
     return <p className="colour-legend">All bots the same colour. Pick a mode to tell families, sexes or a trait apart.</p>
   }
@@ -69,6 +70,19 @@ function Legend({ mode, trait }: { mode: BotColourMode; trait: TraitName }) {
         </span>
         One colour a species. Tan = in no species yet.
         <span className="colour-note figure">{stats === undefined ? '' : speciesLabel(stats)}</span>
+      </p>
+    )
+  }
+  if (mode === 'home') {
+    return (
+      <p className="colour-legend" title="One colour for each 20-cell block of the map a bot was born in. Select a bot to see its home ring on the map and its distance from home in the Inspector.">
+        <span className="colour-ramp" aria-hidden="true">
+          {SAMPLE_HUES.map((hue) => (
+            <span key={hue} className="colour-step" style={{ backgroundColor: bloodlineColour(hue) }} />
+          ))}
+        </span>
+        One colour per 20-cell block of birthplace. Tan = no home.
+        <span className="colour-note figure">{homeLink === undefined ? '' : homeLinkLabel(homeLink)}</span>
       </p>
     )
   }
@@ -115,12 +129,13 @@ function Legend({ mode, trait }: { mode: BotColourMode; trait: TraitName }) {
 export function BotColourControl() {
   const { mode, trait } = useStoreValue((s) => s.botColour)
   const hasSpecies = useStoreValue((s) => s.world.features.includes('speciation'))
-  const modes = colourModesFor(hasSpecies)
+  const hasHome = useStoreValue((s) => s.world.features.includes('territory'))
+  const modes = colourModesFor(hasSpecies, hasHome)
 
   // A world without speciation has no Species mode: fall back to plain if the page was left on it.
   useEffect(() => {
-    if (mode === 'species' && !hasSpecies) setBotColour({ mode: 'plain' })
-  }, [mode, hasSpecies])
+    if ((mode === 'species' && !hasSpecies) || (mode === 'home' && !hasHome)) setBotColour({ mode: 'plain' })
+  }, [mode, hasSpecies, hasHome])
 
   useEffect(() => {
     const onKeyDown = (event: globalThis.KeyboardEvent): void => {

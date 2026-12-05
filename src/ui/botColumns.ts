@@ -13,6 +13,7 @@
 //        (index into `INTENT_KINDS`), intent target id (-1 = none), memoryCount, learnedCount,
 //        fatherId (-1 = none), sex (index into `SEX_CODES`), lifespan, illness (D3: 0 none, 1 exposed, 2 sick, 3 immune).
 //        These are whole numbers (ids and ticks), so Int32 is exact up to 2,147,483,647.
+//   home (TR1, optional array, only in a world with home ranges): Float32, 2 per bot in the same row order: the bot's home x and y (NaN without a home). Float32 is plenty for a colour block and a ring.
 //   species (SP1, optional third array, only in a world with speciation): Int32, 2 per bot in the same row order: the species group (lowest member id, -1 outside any) and its size.
 
 import type { Bot, IntentKind, Sex } from '../sim/types.ts'
@@ -34,11 +35,12 @@ export const F64_STRIDE = 18
 export const I32_STRIDE = 13
 
 /** Packs bots (any list of bots with a memory) into typed arrays. */
-export function packBots(bots: readonly Bot[], species: SpeciesColumn | null = null): PackedBots {
+export function packBots(bots: readonly Bot[], species: SpeciesColumn | null = null, homes = false): PackedBots {
   const count = bots.length
   const f64 = new Float64Array(count * F64_STRIDE)
   const i32 = new Int32Array(count * I32_STRIDE)
   const speciesColumn = species === null ? undefined : new Int32Array(count * 2)
+  const homeColumn = homes ? new Float32Array(count * 2) : undefined
   for (let i = 0; i < count; i += 1) {
     const bot = bots[i]!
     const f = i * F64_STRIDE
@@ -76,17 +78,21 @@ export function packBots(bots: readonly Bot[], species: SpeciesColumn | null = n
     i32[n + 10] = SEX_CODES.indexOf(bot.sex)
     i32[n + 11] = bot.lifespan
     i32[n + 12] = bot.illness === undefined ? 0 : ILLNESS_STAGES.indexOf(bot.illness.stage) + 1
+    if (homeColumn !== undefined) {
+      homeColumn[i * 2] = bot.home === undefined ? Number.NaN : bot.home.x
+      homeColumn[i * 2 + 1] = bot.home === undefined ? Number.NaN : bot.home.y
+    }
     if (speciesColumn !== undefined && species !== null) {
       speciesColumn[i * 2] = species.groupOf.get(bot.id) ?? -1
       speciesColumn[i * 2 + 1] = species.sizeOf.get(bot.id) ?? 0
     }
   }
-  return speciesColumn === undefined ? { count, f64, i32 } : { count, f64, i32, species: speciesColumn }
+  return { count, f64, i32, ...(speciesColumn === undefined ? {} : { species: speciesColumn }), ...(homeColumn === undefined ? {} : { home: homeColumn }) }
 }
 
 /** Builds the page's `ViewBot` objects from packed rows. Fresh objects on every call. */
 export function unpackBots(packed: PackedBots): ViewBot[] {
-  const { count, f64, i32, species } = packed
+  const { count, f64, i32, species, home } = packed
   const out: ViewBot[] = new Array<ViewBot>(count)
   for (let i = 0; i < count; i += 1) {
     const f = i * F64_STRIDE
@@ -128,6 +134,7 @@ export function unpackBots(packed: PackedBots): ViewBot[] {
       memoryCount: i32[n + 7]!,
       learnedCount: i32[n + 8]!,
       ...(illness === 0 ? {} : { illnessStage: ILLNESS_STAGES[illness - 1]! }),
+      ...(home === undefined || Number.isNaN(home[i * 2]!) ? {} : { home: { x: home[i * 2]!, y: home[i * 2 + 1]! } }),
       ...(species === undefined || species[i * 2]! < 0 ? {} : { speciesGroup: species[i * 2]!, speciesSize: species[i * 2 + 1]! }),
     }
   }
@@ -138,5 +145,6 @@ export function unpackBots(packed: PackedBots): ViewBot[] {
 export function packedBuffers(packed: PackedBots): ArrayBuffer[] {
   const list = [packed.f64.buffer as ArrayBuffer, packed.i32.buffer as ArrayBuffer]
   if (packed.species !== undefined) list.push(packed.species.buffer as ArrayBuffer)
+  if (packed.home !== undefined) list.push(packed.home.buffer as ArrayBuffer)
   return list
 }

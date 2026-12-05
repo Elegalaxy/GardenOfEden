@@ -33,10 +33,11 @@ import { createWorld } from '../sim/world.ts'
 import { packBots } from './botColumns.ts'
 import type { SpeciesColumn } from './botColumns.ts'
 import { speciesClusters } from '../sim/species.ts'
+import { homeGeneCorrelation } from '../sim/territory.ts'
 import { findBot } from './geometry.ts'
 import { HEAT_LAYERS, HEAT_RANGES, createHeat, observeWorld, snapshotHeat } from './heat.ts'
 import type { HeatGrid, HeatLayer, HeatRange } from './heat.ts'
-import type { Frame, FromWorker, QueryAnswer, ResistanceStats, RunInfo, ToWorker } from './protocol.ts'
+import type { Frame, FromWorker, HomeLink, QueryAnswer, ResistanceStats, RunInfo, ToWorker } from './protocol.ts'
 import { createReplayJob } from './replayJob.ts'
 import type { ReplayJob } from './replayJob.ts'
 
@@ -117,13 +118,13 @@ export const SPECIES_EVERY = 250
  * which are packed into fresh typed arrays; posting the frame (structured clone, with `transferListOf` for the
  * arrays) is what separates the rest from the live world.
  */
-export function buildFrame(world: World, run: RunInfo, selectedId: number | null, slow: boolean, species: SpeciesView | null = null): Frame {
+export function buildFrame(world: World, run: RunInfo, selectedId: number | null, slow: boolean, species: SpeciesView | null = null, homeLink: HomeLink | null = null): Frame {
   return {
     run,
     fast: {
       tick: world.tick,
       nodes: world.nodes,
-      bots: packBots(world.bots, species),
+      bots: packBots(world.bots, species, homeLink !== null),
       events: world.events,
       totalBirths: world.totalBirths,
       inbredBirths: world.inbredBirths,
@@ -137,6 +138,7 @@ export function buildFrame(world: World, run: RunInfo, selectedId: number | null
       resistance: resistanceStats(world),
       culture: world.culture === undefined ? null : { taught: world.culture.taught },
       species: species === null ? null : { count: species.count, largestShare: species.largestShare },
+      homeLink,
     },
     slow: slow
       ? {
@@ -219,11 +221,22 @@ export function createSimHost(options: HostOptions = {}): SimHost {
     return speciesCache!.view
   }
 
+  /** The home-gene link of the world now (TR1), measured at most every `SPECIES_EVERY` ticks (the O(n^2) pair loop); null without the rule. */
+  let homeCache: { world: World; tick: number; link: HomeLink } | null = null
+  const homeLinkNow = (): HomeLink | null => {
+    if (!activeRules.tuning.territory.enabled) return null
+    const cached = homeCache
+    if (cached === null || cached.world !== world || world.tick < cached.tick || world.tick - cached.tick >= SPECIES_EVERY) {
+      homeCache = { world, tick: world.tick, link: { r: homeGeneCorrelation(world.bots, activeRules.tuning) } }
+    }
+    return homeCache!.link
+  }
+
   const frame = (forceSlow: boolean): Frame => {
     const t = now()
     const slow = forceSlow || t - lastSlowAt >= slowIntervalMs
     if (slow) lastSlowAt = t
-    return buildFrame(world, { runId, seed: world.seed, presetId, features, size, width: world.width, height: world.height }, selectedId, slow, speciesNow())
+    return buildFrame(world, { runId, seed: world.seed, presetId, features, size, width: world.width, height: world.height }, selectedId, slow, speciesNow(), homeLinkNow())
   }
 
   const kept = (message: string): string => `${message} Your current run was kept.`

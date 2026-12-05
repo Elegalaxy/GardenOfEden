@@ -139,6 +139,19 @@ describe('packBots / unpackBots', () => {
     expect('speciesGroup' in unpackBots(packBots(w.bots))[0]!).toBe(false)
   })
 
+  it('carries the home column only when asked, NaN for a bot without a home', () => {
+    const w = createWorld('home-cols', edenPreset, rules)
+    w.bots[0]!.home = { x: 12.5, y: 30.25 }
+    const packed = packBots(w.bots, null, true)
+    expect(packed.home).toHaveLength(w.bots.length * 2)
+    expect(packedBuffers(packed)).toHaveLength(3)
+    const out = unpackBots(packed)
+    expect(out[0]!.home).toEqual({ x: 12.5, y: 30.25 })
+    expect('home' in out[1]!).toBe(false)
+    expect(packBots(w.bots).home).toBeUndefined()
+    expect('home' in unpackBots(packBots(w.bots))[0]!).toBe(false)
+  })
+
   it('handles an empty list', () => {
     const packed = packBots([])
     expect(packed.count).toBe(0)

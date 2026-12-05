@@ -31,7 +31,7 @@ import type { Tool } from './tools.ts'
 import { computeLayout, drawWorld } from './render.ts'
 import type { Ghost, Overlay, Size } from './render.ts'
 import { PULSE_MS } from './highlights.ts'
-import { checkFollow, clickMap, runRules, setCamera, setHoverCell, useCamera, usePulse, useWorldStore } from './store.ts'
+import { checkFollow, clickMap, runRules, setCamera, setHoverCell, useCamera, usePulse, useRunTuning, useWorldStore } from './store.ts'
 import { ExperimentalChip } from './ExperimentalChip.tsx'
 import { Minimap } from './Minimap.tsx'
 import { ViewControls } from './ViewControls.tsx'
@@ -88,6 +88,8 @@ export function WorldCanvas({ children }: { children?: ReactNode }) {
   const { world, alpha, tool, selection, heat, botColour } = snapshot
   const storedCamera = useCamera()
   const pulse = usePulse()
+  const runTuning = useRunTuning()
+  const homeRadius = runTuning.territory.enabled ? runTuning.territory.homeRadius : null
   const [, setPulseFrame] = useState(0)
   const target = storedCamera.follow ? followPosition(world, selection, alpha) : null
   const camera = effectiveCamera(storedCamera, world, target)
@@ -140,7 +142,7 @@ export function WorldCanvas({ children }: { children?: ReactNode }) {
     const ctx = canvas.getContext('2d')
     if (ctx === null) return
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
-    drawWorld(ctx, world, alpha, size, tuning, { selection, hover, ghost, pulse }, heat === null ? null : { snapshot: heat, cell }, botColour, camera)
+    drawWorld(ctx, world, alpha, size, tuning, { selection, hover, ghost, pulse, homeRadius }, heat === null ? null : { snapshot: heat, cell }, botColour, camera)
     live.current = { size, world, camera }
     if (target !== null) lastCentre.current = { x: camera.cx, y: camera.cy }
     // Following stops (with a notice) when what it follows is gone.

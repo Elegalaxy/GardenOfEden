@@ -108,6 +108,16 @@ describe('experimental rules', () => {
     expect(plain.fast.bots.species).toBeUndefined()
   })
 
+  it('sends the home link only in a territory world, with one home pair per bot', () => {
+    const host = makeHost()
+    const frame = framesOf(host.handle({ type: 'reset', seed: 'feat', features: ['territory'] }))[0]!
+    expect(frame.fast.homeLink).not.toBeNull()
+    expect(frame.fast.bots.home!.length).toBe(frame.fast.bots.count * 2)
+    const plain = framesOf(host.handle({ type: 'reset', seed: 'feat' }))[0]!
+    expect(plain.fast.homeLink).toBeNull()
+    expect(plain.fast.bots.home).toBeUndefined()
+  })
+
   it('sends resistance figures only once an outbreak has woken the gene', () => {
     const host = makeHost()
     expect(framesOf(host.handle({ type: 'reset', seed: 'feat', features: ['resistance'] }))[0]!.fast.resistance).toBeNull()

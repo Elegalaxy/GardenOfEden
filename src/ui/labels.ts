@@ -328,6 +328,20 @@ export function speciesLabel(stats: { count: number; largestShare: number }): st
   return `${stats.count} · largest ${Math.round(100 * stats.largestShare)}%`
 }
 
+/** How far a bot is from its home, in whole cells ("14"); a dash without a home. */
+export function homeDistanceLabel(bot: { x: number; y: number; home?: { x: number; y: number } }): string {
+  if (bot.home === undefined) return '—'
+  return String(Math.round(Math.hypot(bot.x - bot.home.x, bot.y - bot.home.y)))
+}
+
+/** The home-gene link (TR1): "r = 0.12", a dash when it cannot be measured. */
+export function homeLinkLabel(link: { r: number | null }): string {
+  return link.r === null ? '—' : `r = ${link.r.toFixed(2)}`
+}
+
+export const HOME_LINK_HELP =
+  "How strongly the distance between two bots' birthplaces goes with how different their genes are, over every pair of living bots (Pearson r). Above 0 means bots born near each other are alike in their genes. Recounted about every 250 ticks."
+
 export const SPECIES_HELP =
   "Breeding groups: bots whose genes are close enough to mate with each other, counted when a group has at least a few members. Recounted about every 250 ticks. The largest share is that group's part of everyone alive."
 

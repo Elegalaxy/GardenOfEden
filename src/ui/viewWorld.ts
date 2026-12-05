@@ -15,7 +15,7 @@
 import type { MapSizeId, Bot, World, WorldFeature } from '../sim/types.ts'
 import { unpackBots } from './botColumns.ts'
 import { transferListOf } from './protocol.ts'
-import type { Frame, ResistanceStats, SpeciesStats, ViewBot } from './protocol.ts'
+import type { Frame, HomeLink, ResistanceStats, SpeciesStats, ViewBot } from './protocol.ts'
 import { buildFrame } from './simHost.ts'
 
 export type ViewWorld = Pick<
@@ -54,6 +54,8 @@ export type ViewWorld = Pick<
   resistanceStats?: ResistanceStats
   /** Species among the living (SP1); absent in a world without speciation. */
   speciesStats?: SpeciesStats
+  /** Home-gene link among the living (TR1); absent in a world without home ranges. */
+  homeLink?: HomeLink
 }
 
 function fresh(frame: Frame): ViewWorld {
@@ -87,6 +89,7 @@ function fresh(frame: Frame): ViewWorld {
     ...(fast.resistance === null ? {} : { resistanceStats: fast.resistance }),
     ...(fast.culture === null ? {} : { culture: fast.culture }),
     ...(fast.species === null ? {} : { speciesStats: fast.species }),
+    ...(fast.homeLink === null ? {} : { homeLink: fast.homeLink }),
   }
 }
 
@@ -115,6 +118,8 @@ export function applyFrame(view: ViewWorld | null, frame: Frame): ViewWorld {
   else view.culture = fast.culture
   if (fast.species === null) delete view.speciesStats
   else view.speciesStats = fast.species
+  if (fast.homeLink === null) delete view.homeLink
+  else view.homeLink = fast.homeLink
   if (slow !== null) {
     view.samples = slow.samples
     view.log = slow.log

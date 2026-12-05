@@ -87,10 +87,15 @@ export type PackedBots = {
   i32: Int32Array
   /** Speciation (SP1), only in a world with the rule on: two numbers per bot, in the same order: its species group (the lowest member id, -1 outside any species) and the group's size (0 outside). */
   species?: Int32Array
+  /** Home ranges (TR1), only in a world with the rule on: two Float32 numbers per bot in the same order: its home x and y (NaN without a home). */
+  home?: Float32Array
 }
 
 /** Species among the living (SP1): the groups of at least `minClusterSize` bots, and the largest group's share of the living (0 to 1). */
 export type SpeciesStats = { count: number; largestShare: number }
+
+/** The home-gene link of the living (TR1): Pearson r of home distance against gene distance, or null when it cannot be measured. */
+export type HomeLink = { r: number | null }
 
 /** Which run the frame is from, and the few facts that never change within one. */
 export type RunInfo = {
@@ -135,6 +140,8 @@ export type FastData = {
   culture: { taught: number } | null
   /** Species (SP1), refreshed every 250 ticks, or null in a world made without speciation. Small, so it rides every frame. */
   species: SpeciesStats | null
+  /** Home ranges (TR1), refreshed every 250 ticks, or null in a world made without them: the correlation of home distance with gene distance (null inside when it cannot be measured). */
+  homeLink: HomeLink | null
 }
 
 /** Sent at most about four times a second, when paused, and right after a command, a selection or a new run. */
@@ -209,5 +216,6 @@ export function transferListOf(msg: FromWorker): ArrayBuffer[] {
   const { bots } = msg.frame.fast
   const list = [bots.f64.buffer as ArrayBuffer, bots.i32.buffer as ArrayBuffer]
   if (bots.species !== undefined) list.push(bots.species.buffer as ArrayBuffer)
+  if (bots.home !== undefined) list.push(bots.home.buffer as ArrayBuffer)
   return list
 }

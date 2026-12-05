@@ -62,6 +62,8 @@ export type Overlay = {
   ghost: Ghost | null
   /** The ring at the spot of the last highlight jump (F2), drawn for PULSE_MS of page time, then ignored. */
   pulse?: Pulse | null
+  /** Home ranges (TR1): the run's `homeRadius` in cells, or null/absent without the rule; the selected bot's home is ringed at that radius. */
+  homeRadius?: number | null
 }
 
 /** A heat layer to draw, and the cell under the pointer (outlined while a layer is on). */
@@ -613,6 +615,29 @@ function drawSight(ctx: CanvasRenderingContext2D, layout: Layout, x: number, y: 
 
 const SIGHT_POINTS = 48
 
+/**
+ * A selected bot's home (TR1): a small dashed ring of radius `homeRadius` around the home point, with a dot at the centre. Dashed, like the sight outline;
+ * the Inspector prints the distance too, so the colour is not the only cue.
+ */
+function drawHome(ctx: CanvasRenderingContext2D, layout: Layout, x: number, y: number, radius: number): void {
+  const cx = layout.offsetX + x * layout.scale
+  const cy = layout.offsetY + y * layout.scale
+  ctx.save()
+  ctx.globalAlpha = 0.6
+  ctx.strokeStyle = COLORS.select
+  ctx.fillStyle = COLORS.select
+  ctx.lineWidth = 1.5
+  ctx.setLineDash([2, 5])
+  ctx.beginPath()
+  ctx.arc(cx, cy, radius * layout.scale, 0, Math.PI * 2)
+  ctx.stroke()
+  ctx.setLineDash([])
+  ctx.beginPath()
+  ctx.arc(cx, cy, 2.5, 0, Math.PI * 2)
+  ctx.fill()
+  ctx.restore()
+}
+
 function drawOverlay(ctx: CanvasRenderingContext2D, world: ViewWorld, alpha: number, layout: Layout, overlay: Overlay, tuning: Tuning): void {
   const { scale, offsetX, offsetY } = layout
   const px = (x: number): number => offsetX + x * scale
@@ -657,6 +682,7 @@ function drawOverlay(ctx: CanvasRenderingContext2D, world: ViewWorld, alpha: num
       if (bot !== undefined) {
         const p = botPosition(bot, alpha)
         drawSight(ctx, layout, p.x, p.y, bot.heading, bot.traits.senseRadius, cone.botFront, cone.botRear, cone.enabled)
+        if (bot.home !== undefined && overlay.homeRadius !== undefined && overlay.homeRadius !== null) drawHome(ctx, layout, bot.home.x, bot.home.y, overlay.homeRadius)
       }
     } else {
       const node = findNode(world, sel.id)

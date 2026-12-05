@@ -119,6 +119,12 @@ function Legend() {
           <span className="legend-note">far-apart genes will not mate; colour a bot by Species to see the groups; no map mark otherwise</span>
         </li>
       )}
+      {run.territory.enabled && (
+        <li>
+          <span className="key key-rule" aria-hidden="true">H</span> Home ranges
+          <span className="legend-note">a bot drifts back toward its birthplace; select a bot for its dashed home ring; colour by Home area</span>
+        </li>
+      )}
       <li>
         <span className="key key-bot" aria-hidden="true" /> Bot
         <span className="legend-note">small = child, ringed = fleeing; colour: see Bot colour</span>

@@ -12,6 +12,7 @@ import {
   bloodlineColour,
   botFill,
   colourModesFor,
+  homeBlock,
   botShape,
   isBotColourKey,
   nextBotColourMode,
@@ -47,7 +48,7 @@ function hslToHex(h: number, s: number, l: number): string {
 
 describe('mode cycle and key', () => {
   it('cycles plain, bloodline, sex, trait, illness, plain', () => {
-    expect(BOT_COLOUR_MODES).toEqual(['plain', 'bloodline', 'sex', 'trait', 'illness', 'species'])
+    expect(BOT_COLOUR_MODES).toEqual(['plain', 'bloodline', 'sex', 'trait', 'illness', 'species', 'home'])
     expect(nextBotColourMode('plain')).toBe('bloodline')
     expect(nextBotColourMode('trait')).toBe('illness')
     expect(nextBotColourMode('illness')).toBe('plain')
@@ -56,7 +57,11 @@ describe('mode cycle and key', () => {
 
   it('offers Species, and cycles to it, only in a run with speciation', () => {
     expect(colourModesFor(false)).toEqual(['plain', 'bloodline', 'sex', 'trait', 'illness'])
-    expect(colourModesFor(true)).toEqual(BOT_COLOUR_MODES)
+    expect(colourModesFor(true)).toEqual(['plain', 'bloodline', 'sex', 'trait', 'illness', 'species'])
+    expect(colourModesFor(true, true)).toEqual(BOT_COLOUR_MODES)
+    expect(colourModesFor(false, true)).toEqual(['plain', 'bloodline', 'sex', 'trait', 'illness', 'home'])
+    expect(nextBotColourMode('illness', false, true)).toBe('home')
+    expect(nextBotColourMode('home', false, true)).toBe('plain')
     expect(nextBotColourMode('illness', true)).toBe('species')
     expect(nextBotColourMode('species', true)).toBe('plain')
     expect(nextBotColourMode('species')).toBe('plain')
@@ -135,6 +140,18 @@ describe('species mode', () => {
     expect(botFill(bot(), 'species', 'caution', null)).toBe(HEALTHY_FILL)
     expect(botFill(bot({ speciesGroup: 4 }), 'plain', 'caution', null)).toBe(PLAIN_FILL)
     expect(botShape(bot({ sex: 'male', speciesGroup: 4 }), 'species')).toBe('circle')
+  })
+})
+
+describe('home mode', () => {
+  it('colours a bot by the 20-cell block of its home, tan without one', () => {
+    const fill = (home?: { x: number; y: number }): string => botFill(bot(home === undefined ? {} : { home }), 'home', 'caution', null)
+    expect(fill({ x: 5, y: 5 })).toBe(fill({ x: 19, y: 19 }))
+    expect(fill({ x: 5, y: 5 })).not.toBe(fill({ x: 25, y: 5 }))
+    expect(fill({ x: 5, y: 5 })).not.toBe(fill({ x: 5, y: 25 }))
+    expect(fill({ x: 25, y: 5 })).toBe(bloodlineColour(goldenHue(homeBlock({ x: 25, y: 5 }))))
+    expect(fill()).toBe(HEALTHY_FILL)
+    expect(botFill(bot({ home: { x: 5, y: 5 } }), 'plain', 'caution', null)).toBe(PLAIN_FILL)
   })
 })
 

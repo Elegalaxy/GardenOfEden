@@ -10,6 +10,8 @@
 //   species   (only in a world with speciation, SP1) the bot's breeding group: every bot of a species shares one colour, bloodlineColour of the golden-angle hue of the
 //             group's lowest member id. A bot outside any species (a group smaller than minClusterSize) is drawn in the neutral tan of a healthy bot. The map key and the
 //             Inspector print the group size, so the colour is never the only cue.
+//   home      (only in a world with home ranges, TR1) the coarse 20-cell block of the map the bot's home lies in: one colour a block, bloodlineColour of the golden-angle hue of the block number.
+//             A bot without a home is the neutral tan. The Inspector prints the distance from home and the map shows the selected bot's home ring, so the colour is never the only cue.
 //   illness   the bot's disease stage: healthy a calm tan, exposed amber, sick red-orange, immune teal (each at
 //             least 3:1 against the map). The map's illness rings and dot (render.ts drawIllness) stay on in every
 //             mode, so the stage is told apart by shape too.
@@ -20,7 +22,7 @@ import { TRAIT_NAMES } from '../sim/traits.ts'
 import type { Bot, TraitName } from '../sim/types.ts'
 import type { IllnessStage } from './protocol.ts'
 
-export const BOT_COLOUR_MODES = ['plain', 'bloodline', 'sex', 'trait', 'illness', 'species'] as const
+export const BOT_COLOUR_MODES = ['plain', 'bloodline', 'sex', 'trait', 'illness', 'species', 'home'] as const
 export type BotColourMode = (typeof BOT_COLOUR_MODES)[number]
 
 export const BOT_COLOUR_LABEL: Record<BotColourMode, string> = {
@@ -30,6 +32,7 @@ export const BOT_COLOUR_LABEL: Record<BotColourMode, string> = {
   trait: 'Trait',
   illness: 'Illness',
   species: 'Species',
+  home: 'Home area',
 }
 
 /** The colour setting the page keeps: a mode, and which trait the `trait` mode shows. */
@@ -50,16 +53,24 @@ export const ILLNESS_FILL: Record<IllnessStage, string> = { exposed: '#ffb020', 
 
 export type TraitRange = { min: number; max: number }
 
-export type ColourBot = Pick<Bot, 'hue' | 'sex' | 'traits'> & { illnessStage?: IllnessStage; speciesGroup?: number }
+export type ColourBot = Pick<Bot, 'hue' | 'sex' | 'traits'> & { illnessStage?: IllnessStage; speciesGroup?: number; home?: { x: number; y: number } }
 
 /** The modes a run offers: all of them, except Species unless the run has speciation. */
-export function colourModesFor(hasSpecies: boolean): readonly BotColourMode[] {
-  return hasSpecies ? BOT_COLOUR_MODES : BOT_COLOUR_MODES.filter((mode) => mode !== 'species')
+export function colourModesFor(hasSpecies: boolean, hasHome = false): readonly BotColourMode[] {
+  return BOT_COLOUR_MODES.filter((mode) => (mode !== 'species' || hasSpecies) && (mode !== 'home' || hasHome))
+}
+
+/** Side of the coarse blocks (cells) the Home area colour tells apart. */
+export const HOME_BLOCK = 20
+
+/** The block of the map a home lies in, numbered row by row (18 blocks a row, enough for the widest map); one colour a block. */
+export function homeBlock(home: { x: number; y: number }): number {
+  return Math.floor(home.y / HOME_BLOCK) * 18 + Math.floor(home.x / HOME_BLOCK)
 }
 
 /** The next mode in the cycle plain, bloodline, sex, trait, illness, (species,) plain (the C key); Species only when the run has speciation. */
-export function nextBotColourMode(mode: BotColourMode, hasSpecies = false): BotColourMode {
-  const modes = colourModesFor(hasSpecies)
+export function nextBotColourMode(mode: BotColourMode, hasSpecies = false, hasHome = false): BotColourMode {
+  const modes = colourModesFor(hasSpecies, hasHome)
   const at = modes.indexOf(mode)
   return modes[(at + 1) % modes.length]!
 }
@@ -111,6 +122,8 @@ export function botFill(bot: ColourBot, mode: BotColourMode, trait: TraitName, r
       return bot.illnessStage === undefined ? HEALTHY_FILL : ILLNESS_FILL[bot.illnessStage]
     case 'species':
       return bot.speciesGroup === undefined ? HEALTHY_FILL : bloodlineColour(goldenHue(bot.speciesGroup))
+    case 'home':
+      return bot.home === undefined ? HEALTHY_FILL : bloodlineColour(goldenHue(homeBlock(bot.home)))
   }
 }
 
