@@ -12,6 +12,7 @@ import { checkLocalPrey } from './localPrey.ts'
 import { addDen, checkEcology, checkPredatorHarm, checkPrey, startLife } from './predators.ts'
 import { checkMateChoice } from './kin.ts'
 import { checkSpeciation } from './species.ts'
+import { checkTerritory, claimHome } from './territory.ts'
 import { checkCulture } from './culture.ts'
 import { checkDisease } from './disease.ts'
 import { checkResistance } from './resistance.ts'
@@ -185,6 +186,7 @@ export function createWorld(seed: string, preset: Preset, rules: Rules): World {
   checkTerrain(rules.tuning.terrain)
   checkMateChoice(rules.tuning.mateChoice)
   checkSpeciation(rules.tuning)
+  checkTerritory(rules.tuning)
   checkScript(preset)
 
   const world: World = {
@@ -247,6 +249,7 @@ export function createWorld(seed: string, preset: Preset, rules: Rules): World {
     founderIndex += 1
     world.bots.push(bot)
     if (rules.tuning.diploid.enabled) bot.alleles = homozygous(bot.traits)
+    claimHome(bot, rules.tuning)
     addRecord(world, bot.id, null, null, bot.sex, bot.generation, bot.traits, bot.hue)
     world.nextId += 1
   }
@@ -258,6 +261,7 @@ export function createWorld(seed: string, preset: Preset, rules: Rules): World {
     founderIndex += 1
     world.bots.push(bot)
     if (rules.tuning.diploid.enabled) bot.alleles = homozygous(bot.traits)
+    claimHome(bot, rules.tuning)
     addRecord(world, bot.id, null, null, bot.sex, bot.generation, bot.traits, bot.hue)
     world.nextId += 1
   }

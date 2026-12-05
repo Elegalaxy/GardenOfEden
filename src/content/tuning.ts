@@ -362,4 +362,7 @@ export const tuning: Tuning = {
   // Speciation (SP1, off in Eden, pickable per new world; needs diploid): two bots whose genetic distance (src/sim/species.ts) is above `maxDistance` never mate; groups of at least
   // `minClusterSize` bots count as species in the harness and the UI. Settings of the feature live in features.ts. Draws nothing.
   speciation: { enabled: false, maxDistance: 0.12, minClusterSize: 5 },
+  // Home ranges (TR1, off in Eden, pickable per new world): each bot keeps its birthplace as home; a wandering bot farther than `homeRadius` cells from home turns toward it by at most `pull`
+  // radians per wander step. Settings of the feature live in features.ts. Draws nothing extra. See src/sim/territory.ts.
+  territory: { enabled: false, homeRadius: 12, pull: 0.3 },
 }

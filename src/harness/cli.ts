@@ -17,6 +17,7 @@
 // `--no-seasons` (either form) switches seasonal regrowth off (S1; seasons are on in Eden since S2, so this gives the pre-season control).
 // `--predator-traits` (H1, either form) is shorthand for `--set predator.traits.enabled=true`; the last survey columns are then pSense pSpeed pStam pGen.
 // `--local-prey` (LP1, either form) switches the local prey rule on (ecology and the prey rule too) and `--no-local-prey` forces it off (off in Eden; flags apply before `--set`); the last survey columns are then `lLeft lBlock lConc`.
+// `--feature territory` (TR1) turns home ranges on (`--set territory.homeRadius=16 --set territory.pull=0.15` tunes them) and `--no-territory` forces them off; the last survey columns are `homeD ibd`.
 // `--feature speciation` (SP1) turns speciation on (needs diploid; `--set speciation.maxDistance=0.08` tunes it) and `--no-speciation` forces it off; the last survey columns are `spp sppMax big%`.
 // `--no-diploid` forces diploid genes off (D1; they are on in Eden since D3, `--diploid` switches them on again; flags apply before `--feature` and `--set`, so `--set diploid.dominance.longevity=0.8` works); the last survey columns are `het% carr% cSD`.
 // `--predator-sexes` (PS1, either form) switches predator sexes on (ecology too) and `--no-predator-sexes` forces them off (off in Eden; flags apply before `--set`); the last survey columns are then `pFem pMale pMated pAlone 1sex%`.
@@ -53,6 +54,7 @@ import { checkCulture } from '../sim/culture.ts'
 import { checkResistance } from '../sim/resistance.ts'
 import { checkDiploid } from '../sim/diploid.ts'
 import { checkSpeciation } from '../sim/species.ts'
+import { checkTerritory } from '../sim/territory.ts'
 import { checkLocalPrey } from '../sim/localPrey.ts'
 import { checkPredatorSexes } from '../sim/predatorSexes.ts'
 import { checkDisease } from '../sim/disease.ts'
@@ -70,7 +72,7 @@ import { parseOverride, withOverrides } from './overrides.ts'
 import type { Override } from './overrides.ts'
 import { benchSeed, formatBench } from './bench.ts'
 import { CAUTION_BAR_SEEDS, CAUTION_BAR_TICKS, CAUTION_RELATIVE_SEEDS, cautionRow, formatCautionBar, formatRelativeCautionBar, judgeCautionBar, judgeRelativeCautionBar } from './cautionBar.ts'
-import { formatSurvey, withDiploid, withLocalPrey, withPredatorSexes, meanParentAge, parentAgeCell, ruinShareCell, surveySeed, traitCell, withoutCone, withoutCulture, withoutDiploid, withoutDisease, withoutEcology, withoutFamily, withoutLocalPrey, withoutMateChoice, withoutPoison, withoutPredatorHarm, withoutPredatorSexes, withoutPrey, withoutResistance, withoutSeasons, withoutSex, withoutSpeciation, withoutTerrain } from './survey.ts'
+import { formatSurvey, withDiploid, withLocalPrey, withPredatorSexes, meanParentAge, parentAgeCell, ruinShareCell, surveySeed, traitCell, withoutCone, withoutCulture, withoutDiploid, withoutDisease, withoutEcology, withoutFamily, withoutLocalPrey, withoutMateChoice, withoutPoison, withoutPredatorHarm, withoutPredatorSexes, withoutPrey, withoutResistance, withoutSeasons, withoutSex, withoutSpeciation, withoutTerrain, withoutTerritory } from './survey.ts'
 
 const USAGE = [
   'usage: npm run sim -- --seed <seed> --ticks <1-1000000> [--preset <id>] [--every <1-1000000>]',
@@ -80,6 +82,7 @@ const USAGE = [
   '       and --static-predators (predator ecology off: fixed predators), --no-prey (P1 prey rule off), --predator-traits (H1 heritable predator traits on)',
   '       and --predator-sexes (PS1 predator sexes on) and --no-predator-sexes (off)',
   '       and --no-speciation (SP1 speciation off; --feature speciation turns it on)',
+  '       and --no-territory (TR1 home ranges off; --feature territory turns them on)',
   '       and --local-prey (LP1 local prey rule on) and --no-local-prey (off)',
   '       and --diploid (D1 diploid genes on) and --no-diploid (off)',
   '       and --no-poison (T1 toxic food off; turn it on with --set poison.enabled=true)',
@@ -134,6 +137,7 @@ type Options = {
   diploid: boolean
   noDiploid: boolean
   noSpeciation: boolean
+  noTerritory: boolean
   /** Experimental world rules, in canonical order without repeats. */
   features: WorldFeature[]
   overrides: Override[]
@@ -178,6 +182,7 @@ function parseArgs(argv: string[]): Options {
   let diploid = false
   let noDiploid = false
   let noSpeciation = false
+  let noTerritory = false
   const wanted = new Set<string>()
   const overrides: Override[] = []
   const script: ScriptedCommand[] = []
@@ -232,6 +237,9 @@ function parseArgs(argv: string[]): Options {
       i -= 1
     } else if (flag === '--no-speciation') {
       noSpeciation = true
+      i -= 1
+    } else if (flag === '--no-territory') {
+      noTerritory = true
       i -= 1
     } else if (flag === '--no-culture') {
       noCulture = true
@@ -311,7 +319,7 @@ function parseArgs(argv: string[]): Options {
   if (seeds === undefined) throw new Error('--seed or --seeds is required')
   if (ticks === undefined) throw new Error('--ticks is required')
   const features = FEATURES.map((feature) => feature.id).filter((id) => wanted.has(id))
-  return { seeds, survey, cautionBar, bench, size, ticks, preset, every, warmup, noFamily, asexual, noSeasons, noCone, staticPredators, noPrey, noPoison, noTerrain, noPredatorHarm, noMateChoice, noDisease, noCulture, noResistance, predatorSexes, noPredatorSexes, localPrey, noLocalPrey, diploid, noDiploid, noSpeciation, features, overrides, script }
+  return { seeds, survey, cautionBar, bench, size, ticks, preset, every, warmup, noFamily, asexual, noSeasons, noCone, staticPredators, noPrey, noPoison, noTerrain, noPredatorHarm, noMateChoice, noDisease, noCulture, noResistance, predatorSexes, noPredatorSexes, localPrey, noLocalPrey, diploid, noDiploid, noSpeciation, noTerritory, features, overrides, script }
 }
 
 function row(world: World): string {
@@ -382,7 +390,8 @@ function main(argv: string[]): void {
   const localRules = options.noLocalPrey ? withoutLocalPrey(sexesRules) : options.localPrey ? withLocalPrey(sexesRules) : sexesRules
   const diploidRules = options.noDiploid ? withoutDiploid(localRules) : options.diploid ? withDiploid(localRules) : localRules
   const speciesRules = options.noSpeciation ? withoutSpeciation(diploidRules) : diploidRules
-  const featuredRules = rulesWithFeatures(speciesRules, options.features)
+  const territoryRules = options.noTerritory ? withoutTerritory(speciesRules) : speciesRules
+  const featuredRules = rulesWithFeatures(territoryRules, options.features)
   const sizedRules = rulesForSize(featuredRules, options.size)
   let active: Rules
   let preset: Preset
@@ -401,6 +410,7 @@ function main(argv: string[]): void {
     checkResistance(active.tuning.resistance)
     checkDiploid(active.tuning)
     checkSpeciation(active.tuning)
+    checkTerritory(active.tuning)
     checkPredatorHarm(active.tuning.events.predatorHarm)
     checkPredatorSexes(active.tuning.predator.sexes)
     if (active.tuning.predator.ecology.enabled && active.tuning.predator.prey.enabled && active.tuning.predator.localPrey.enabled) checkLocalPrey(active.tuning.predator.localPrey)
@@ -409,7 +419,7 @@ function main(argv: string[]): void {
     process.exitCode = 1
     return
   }
-  const flags = `${options.noFamily ? ' no-family' : ''}${options.asexual ? ' asexual' : ''}${options.noSeasons ? ' no-seasons' : ''}${options.noCone ? ' no-cone' : ''}${options.staticPredators ? ' static-predators' : ''}${options.noPrey ? ' no-prey' : ''}${options.noPoison ? ' no-poison' : ''}${options.noTerrain ? ' no-terrain' : ''}${options.noPredatorHarm ? ' no-predator-harm' : ''}${options.noMateChoice ? ' no-mate-choice' : ''}${options.noDisease ? ' no-disease' : ''}${options.noCulture ? ' no-culture' : ''}${options.noResistance ? ' no-resistance' : ''}${options.predatorSexes ? ' predator-sexes' : ''}${options.noPredatorSexes ? ' no-predator-sexes' : ''}${options.localPrey ? ' local-prey' : ''}${options.noLocalPrey ? ' no-local-prey' : ''}${options.diploid ? ' diploid' : ''}${options.noDiploid ? ' no-diploid' : ''}${options.noSpeciation ? ' no-speciation' : ''}${options.features.length > 0 ? ' feature ' + options.features.join(',') : ''}${options.size !== 'standard' ? ' size ' + options.size : ''}${options.overrides.map((o) => ' set ' + o.path.join('.') + '=' + o.value).join('')}`
+  const flags = `${options.noFamily ? ' no-family' : ''}${options.asexual ? ' asexual' : ''}${options.noSeasons ? ' no-seasons' : ''}${options.noCone ? ' no-cone' : ''}${options.staticPredators ? ' static-predators' : ''}${options.noPrey ? ' no-prey' : ''}${options.noPoison ? ' no-poison' : ''}${options.noTerrain ? ' no-terrain' : ''}${options.noPredatorHarm ? ' no-predator-harm' : ''}${options.noMateChoice ? ' no-mate-choice' : ''}${options.noDisease ? ' no-disease' : ''}${options.noCulture ? ' no-culture' : ''}${options.noResistance ? ' no-resistance' : ''}${options.predatorSexes ? ' predator-sexes' : ''}${options.noPredatorSexes ? ' no-predator-sexes' : ''}${options.localPrey ? ' local-prey' : ''}${options.noLocalPrey ? ' no-local-prey' : ''}${options.diploid ? ' diploid' : ''}${options.noDiploid ? ' no-diploid' : ''}${options.noSpeciation ? ' no-speciation' : ''}${options.noTerritory ? ' no-territory' : ''}${options.features.length > 0 ? ' feature ' + options.features.join(',') : ''}${options.size !== 'standard' ? ' size ' + options.size : ''}${options.overrides.map((o) => ' set ' + o.path.join('.') + '=' + o.value).join('')}`
   if (options.bench) {
     console.log(`bench preset=${options.preset} map=${preset.width}x${preset.height} ticks=${options.ticks} warmup=${options.warmup}${flags}`)
     console.log(formatBench(options.seeds.map((seed) => benchSeed(seed, preset, active, options.warmup, options.ticks, options.script))))

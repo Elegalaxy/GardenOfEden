@@ -14,7 +14,8 @@
 // Fleeing walks straight away from every remembered danger the bot is at or
 // near. Wandering is a random walk with small turns and one `ai` draw per
 // tick, taken even when avoidance changes the step, so the draw order never
-// depends on where danger is. A bot that reaches the map edge turns around.
+// depends on where danger is. A bot that reaches the map edge turns around. With home ranges on (TR1, territory.ts) a bot on the wander intent
+// farther than `homeRadius` from its home turns that heading toward it (after the draw).
 //
 // Steps are `speedOf(bot)` cells long: the base speed scaled by the metabolism
 // trait (metabolism.ts). `act` works that out once per tick; with rough ground on (R1, terrain.ts) and the
@@ -32,6 +33,7 @@ import { drink, eat } from './nodes.ts'
 import { distance, knownDangers } from './perception.ts'
 import { nextFloat } from './rng.ts'
 import { onRough } from './terrain.ts'
+import { homeHeading } from './territory.ts'
 import type { Bot, MemoryEntry, Rules, World, WorldNode } from './types.ts'
 
 /** Where a step along `heading` lands, kept on the map. `clamped` is true if the map edge stopped it. */
@@ -121,7 +123,9 @@ function flee(world: World, bot: Bot, rules: Rules, speed: number): boolean {
 
 function wander(world: World, bot: Bot, dangers: MemoryEntry[], rules: Rules, speed: number): boolean {
   const t = rules.tuning.bot
-  const heading = bot.heading + (nextFloat(world.rng.ai) * 2 - 1) * t.turnRate
+  let heading = bot.heading + (nextFloat(world.rng.ai) * 2 - 1) * t.turnRate
+  // Home ranges (TR1): on the wander intent only, beyond `homeRadius` from home the heading turns toward it (no draw, no speed change).
+  if (bot.home !== undefined && bot.intent.kind === 'wander') heading = homeHeading(bot, heading, rules.tuning)
   if (steer(world, bot, heading, speed, dangers, rules)) return true
   bot.heading = heading + Math.PI
   return false

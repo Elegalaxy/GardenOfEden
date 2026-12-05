@@ -13,7 +13,7 @@ export type RngStreamName = (typeof RNG_STREAM_NAMES)[number]
  * A rule that is built but off, which a new world may opt into. The order here is the canonical order (feature lists are kept
  * in it). The sim never reads this type: content turns a list into rules and a preset (src/content/features.ts).
  */
-export type WorldFeature = 'poison' | 'terrain' | 'culture' | 'predatorSexes' | 'resistance' | 'localPrey' | 'speciation'
+export type WorldFeature = 'poison' | 'terrain' | 'culture' | 'predatorSexes' | 'resistance' | 'localPrey' | 'speciation' | 'territory'
 
 /** The map size a new world may pick. The sim never reads this type: content turns it into rules and a preset (src/content/sizes.ts). */
 export type MapSizeId = 'standard' | 'large' | 'huge'
@@ -246,6 +246,8 @@ export type Bot = {
   illness?: Illness
   /** Diploid genes (D1): the two alleles of every trait (index 0 from the mother, 1 from the father); `traits` is their expressed value. Present only in a world with `World.diploid` (diploid.ts). Last key. */
   alleles?: Alleles
+  /** Home ranges (TR1): the bot's fixed home point (its birthplace); present only in a world with `territory.enabled` (territory.ts). Last key. */
+  home?: { x: number; y: number }
 }
 
 /** Diploid genes (D1): the two alleles of each trait, index 0 the mother's and 1 the father's. */
@@ -978,6 +980,16 @@ export type Tuning = {
     enabled: boolean
     maxDistance: number
     minClusterSize: number
+  }
+  /**
+   * Home ranges (TR1, off in Eden): with `enabled` every bot keeps a fixed home point (where it was born or placed). A wandering bot more than
+   * `homeRadius` from home turns its heading toward home by at most `pull` radians per wander step. Never slows a bot, never touches any other
+   * intent, draws nothing extra.
+   */
+  territory: {
+    enabled: boolean
+    homeRadius: number
+    pull: number
   }
 }
 

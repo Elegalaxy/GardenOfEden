@@ -51,6 +51,7 @@ import { inheritFromParents, inheritMemory } from './family.ts'
 import { childHue } from './genes.ts'
 import { kinship } from './kin.ts'
 import { compatible } from './species.ts'
+import { claimHome } from './territory.ts'
 import { addRecord, findRecord, relatedness } from './lineage.ts'
 import { nextFloat } from './rng.ts'
 import { distance } from './perception.ts'
@@ -291,6 +292,8 @@ export function spawnChildren(world: World, conceptions: Conception[], tuning: T
     }
     // Diploid genes (D1): last key of the bot.
     if (alleles !== undefined) child.alleles = alleles
+    // Home ranges (TR1): the child's home is where it is born; the last key of the bot.
+    claimHome(child, tuning)
     world.familyLearned += child.memory.length
     world.nextId += 1
     world.bots.push(child)

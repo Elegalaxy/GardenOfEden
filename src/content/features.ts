@@ -71,6 +71,13 @@ export const FEATURES: readonly FeatureInfo[] = [
     caveat: 'Passes the 20,000 and 60,000-tick bars at a maximum gene distance of 0.12, but no population has split into two species in any run (at most one group was ever seen); tighter settings (0.10 or less) fail the bars or die out.',
     pickable: true,
   },
+  {
+    id: 'territory',
+    label: 'Home ranges',
+    summary: 'Every bot keeps its birthplace as a home: when it wanders far from it, it drifts back, so families settle in neighbourhoods.',
+    caveat: 'Not yet swept.',
+    pickable: true,
+  },
 ]
 
 const POISON: Partial<Tuning['poison']> = { enabled: true, toxicCount: 2, damagePerUnit: 3 }
@@ -90,6 +97,8 @@ const CULTURE: Partial<Tuning['culture']> = { enabled: true, perLesson: 3, teach
 const PREDATOR_SEXES: Partial<Tuning['predator']['sexes']> = { enabled: true, mateRange: 145, loneAfter: 1500, killsPerCub: 2, crossover: true }
 
 const SPECIATION: Partial<Tuning['speciation']> = { enabled: true, maxDistance: 0.12, minClusterSize: 5 }
+
+const TERRITORY: Partial<Tuning['territory']> = { enabled: true, homeRadius: 12, pull: 0.3 }
 
 const LOCAL_PREY: Partial<Tuning['predator']['localPrey']> = { enabled: true }
 
@@ -127,6 +136,9 @@ const APPLY: Record<WorldFeature, (tuning: Tuning) => void> = {
   },
   speciation: (tuning) => {
     tuning.speciation = { ...tuning.speciation, ...structuredClone(SPECIATION) }
+  },
+  territory: (tuning) => {
+    tuning.territory = { ...tuning.territory, ...structuredClone(TERRITORY) }
   },
 }
 

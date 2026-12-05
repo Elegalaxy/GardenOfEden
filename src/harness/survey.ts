@@ -38,6 +38,8 @@
 // `withoutLocalPrey` and `--no-local-prey` switch the rule off.
 // SP1 (speciation, `--feature speciation`) appends `spp sppMax big%` after those: the species (breeding groups of at least `minClusterSize` bots, species.ts) alive at the end, the most seen in
 // the samples taken every 1000 ticks, and the share of the living bots in the largest group (dashes with the rule off; `--no-speciation` switches it off).
+// TR1 (home ranges, `--feature territory`) appends `homeD ibd` last: the mean distance of the living bots from their homes at the end, and the correlation (territory.ts homeGeneCorrelation) of two bots'
+// home distance with their genetic distance (positive: bots born near each other are alike; dashes with the rule off or nobody to measure; `--no-territory` switches it off).
 // D1 (diploid genes) appends `het% carr% cSD` last: the percentage of (bot, trait) pairs whose two alleles differ by more than `diploid.hetTolerance` of the expressed value, the percentage
 // of living bots with such a hidden pair on a gene whose dominance is not 0.5 (dashes with diploid off; `--diploid` or `--set diploid.enabled=true` switch it on, `withoutDiploid` and `--no-diploid` off),
 // and the standard deviation of caution among the bots alive at the end (for every run, diploid or not; a dash with nobody alive).
@@ -47,6 +49,7 @@
 import { isElder } from '../sim/culture.ts'
 import { diploidStats } from '../sim/diploid.ts'
 import { speciesClusters } from '../sim/species.ts'
+import { homeDistance, homeGeneCorrelation } from '../sim/territory.ts'
 import { stateHash } from '../sim/hash.ts'
 import { step } from '../sim/step.ts'
 import { harmOn } from '../sim/predators.ts'
@@ -132,6 +135,8 @@ export type SeedSurvey = {
   cautionSd: number | null
   /** Speciation (SP1): species at the end, the most species seen in a sample every 1000 ticks, and the percentage of living bots in the largest group; null with the rule off. */
   species: { count: number; max: number; bigShare: number } | null
+  /** Home ranges (TR1): mean distance of the living bots from home, and the home-distance / gene-distance correlation, at the end; null with the rule off (ibd null with too little to measure). */
+  territory: { homeD: number | null; ibd: number | null } | null
   hash: string
   /** Scripted commands the sim refused. */
   refused: string[]
@@ -207,6 +212,11 @@ export function withoutCulture(rules: Rules): Rules {
 /** The same rules with speciation off: `--no-speciation` (SP1). */
 export function withoutSpeciation(rules: Rules): Rules {
   return { ...rules, tuning: { ...rules.tuning, speciation: { ...rules.tuning.speciation, enabled: false } } }
+}
+
+/** The same rules with home ranges off: `--no-territory` (TR1). */
+export function withoutTerritory(rules: Rules): Rules {
+  return { ...rules, tuning: { ...rules.tuning, territory: { ...rules.tuning.territory, enabled: false } } }
 }
 
 /** The same rules with diploid genes off: `--no-diploid` (D1). */
@@ -541,9 +551,25 @@ export function surveySeed(
     diploid: world.diploid === undefined ? null : diploidPercent(world, rules),
     cautionSd: cautionSd(world),
     species: speciesSummary(world, rules, speciesMax),
+    territory: territorySummary(world, rules),
     hash: stateHash(world),
     refused,
   }
+}
+
+/** Mean distance from home and the home-gene correlation of the living bots (TR1); null with the rule off. */
+function territorySummary(world: World, rules: Rules): SeedSurvey['territory'] {
+  if (!rules.tuning.territory.enabled) return null
+  let sum = 0
+  let n = 0
+  for (const bot of world.bots) {
+    const d = homeDistance(bot)
+    if (d !== null) {
+      sum += d
+      n += 1
+    }
+  }
+  return { homeD: n === 0 ? null : sum / n, ibd: homeGeneCorrelation(world.bots, rules.tuning) }
 }
 
 /** Species at the end, the most seen in a sample, and the largest group's share of the living bots (SP1); null with the rule off. */
@@ -587,7 +613,7 @@ function resistanceSummary(world: World, rules: Rules): SeedSurvey['resistance']
 }
 
 export function formatSurvey(rows: SeedSurvey[]): string {
-  const head = ['seed', 'final', 'min', 'max', 'births', 'starve', 'thirst', 'danger', 'plague', 'meteor', 'predator', 'age', 'sense', 'caution', 'reproAt', 'metab', 'sprint', 'longev', 'hardy', 'wary', 'ruin%', 'learned', 'lineage', 'pruned', 'pAge', 'fem', 'inb', 'preds', 'pMin', 'pMax', 'pBorn', 'pArr', 'pStarve', 'pAged', 'huntGap', 'idle', 'pZero', 'pCap%', 'pCorr', 'pCorrL', 'pLag', 'pLeft', 'pSense', 'pSpeed', 'pStam', 'pGen', 'pois', 'tox', 'toxK', 'inb%', 'pEvt', 'rgh%', 'pRgh%', 'sick', 'inf', 'rec', 'dis', 'taught', 'eld%', 'pFem', 'pMale', 'pMated', 'pAlone', '1sex%', 'res0', 'res', 'resMax', 'lLeft', 'lBlock', 'lConc', 'het%', 'carr%', 'cSD', 'spp', 'sppMax', 'big%']
+  const head = ['seed', 'final', 'min', 'max', 'births', 'starve', 'thirst', 'danger', 'plague', 'meteor', 'predator', 'age', 'sense', 'caution', 'reproAt', 'metab', 'sprint', 'longev', 'hardy', 'wary', 'ruin%', 'learned', 'lineage', 'pruned', 'pAge', 'fem', 'inb', 'preds', 'pMin', 'pMax', 'pBorn', 'pArr', 'pStarve', 'pAged', 'huntGap', 'idle', 'pZero', 'pCap%', 'pCorr', 'pCorrL', 'pLag', 'pLeft', 'pSense', 'pSpeed', 'pStam', 'pGen', 'pois', 'tox', 'toxK', 'inb%', 'pEvt', 'rgh%', 'pRgh%', 'sick', 'inf', 'rec', 'dis', 'taught', 'eld%', 'pFem', 'pMale', 'pMated', 'pAlone', '1sex%', 'res0', 'res', 'resMax', 'lLeft', 'lBlock', 'lConc', 'het%', 'carr%', 'cSD', 'spp', 'sppMax', 'big%', 'homeD', 'ibd']
     .map((c) => c.padStart(9))
     .join('')
   const lines = rows.map((r) =>
@@ -668,6 +694,8 @@ export function formatSurvey(rows: SeedSurvey[]): string {
       r.species === null ? '-' : r.species.count,
       r.species === null ? '-' : r.species.max,
       r.species === null ? '-' : r.species.bigShare.toFixed(0),
+      r.territory === null || r.territory.homeD === null ? '-' : r.territory.homeD.toFixed(1),
+      r.territory === null || r.territory.ibd === null ? '-' : r.territory.ibd.toFixed(3),
     ]
       .map((cell) => String(cell).padStart(9))
       .join(''),

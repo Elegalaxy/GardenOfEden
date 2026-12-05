@@ -22,6 +22,7 @@
 import { homozygous } from './diploid.ts'
 import { hypot } from './exactMath.ts'
 import { addRecord } from './lineage.ts'
+import { claimHome } from './territory.ts'
 import { nextFloat } from './rng.ts'
 import type { Command, Rules, World } from './types.ts'
 import { goldenHue } from './genes.ts'
@@ -145,6 +146,7 @@ export function applyCommand(world: World, rules: Rules, cmd: Command, record = 
       const bot = makeBot(id, cmd.x, cmd.y, heading, rules, cmd.sex ?? autoSex(world.bots), goldenHue(id))
       if (world.resistance !== undefined) bot.resist = 1
       if (world.diploid !== undefined) bot.alleles = homozygous(bot.traits)
+      claimHome(bot, tuning)
       world.bots.push(bot)
       addRecord(world, id, null, null, bot.sex, bot.generation, bot.traits, bot.hue)
       pushEvent(world, tuning, {

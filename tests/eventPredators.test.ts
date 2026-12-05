@@ -245,11 +245,11 @@ describe('Eden as shipped (EP2)', () => {
 })
 
 describe('survey column', () => {
-  it('has pEvt (before the two R1 terrain columns, the four D1 disease columns and the two C1 culture columns and the five PS1 sex columns and the three R1 resistance columns and the three LP1 local prey columns and the three D1 diploid columns and the three SP1 species columns): a dash with the rule off, a count with it on', () => {
+  it('has pEvt (before the two R1 terrain columns, the four D1 disease columns and the two C1 culture columns and the five PS1 sex columns and the three R1 resistance columns and the three LP1 local prey columns and the three D1 diploid columns and the three SP1 species columns and the two TR1 territory columns): a dash with the rule off, a count with it on', () => {
     const off = formatSurvey([surveySeed('a', edenPreset, noPredatorHarm(rules), 300, 100)]).split('\n') as [string, string]
-    expect(off[0].trim().split(/\s+/).at(-26)).toBe('pEvt')
-    expect(off[1].trim().split(/\s+/).at(-26)).toBe('-')
+    expect(off[0].trim().split(/\s+/).at(-28)).toBe('pEvt')
+    expect(off[1].trim().split(/\s+/).at(-28)).toBe('-')
     const on = formatSurvey([surveySeed('a', edenPreset, rules, 300, 100)]).split('\n') as [string, string]
-    expect(on[1].trim().split(/\s+/).at(-26)).toBe('0')
+    expect(on[1].trim().split(/\s+/).at(-28)).toBe('0')
   })
 })
