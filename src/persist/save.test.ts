@@ -389,9 +389,9 @@ describe('experimental rules in a save', () => {
   })
 
   it('roundtrips them as the last key', () => {
-    const save: Save = { ...sample(), features: ['poison', 'culture', 'resistance'] }
+    const save: Save = { ...sample(), features: ['poison', 'culture', 'resistance', 'speciation'] }
     const text = encodeSave(save)
-    expect(text).toBe(`${PLAIN_TEXT.slice(0, -1)},"features":["poison","culture","resistance"]}`)
+    expect(text).toBe(`${PLAIN_TEXT.slice(0, -1)},"features":["poison","culture","resistance","speciation"]}`)
     expect(decodeSave(text)).toEqual({ ok: true, save })
   })
 

@@ -50,6 +50,7 @@ import { cos, sin } from './exactMath.ts'
 import { inheritFromParents, inheritMemory } from './family.ts'
 import { childHue } from './genes.ts'
 import { kinship } from './kin.ts'
+import { compatible } from './species.ts'
 import { addRecord, findRecord, relatedness } from './lineage.ts'
 import { nextFloat } from './rng.ts'
 import { distance } from './perception.ts'
@@ -171,6 +172,10 @@ export function pairMates(candidates: readonly Bot[], roomLeft: number, tuning: 
       const d = distance(female.x, female.y, male.x, male.y)
       if (d <= tuning.sex.mateRange) options.push({ female, male, d })
     }
+  }
+  if (tuning.speciation.enabled) {
+    // Speciation (SP1): a pair whose genes are too far apart never forms (strict).
+    for (let i = options.length - 1; i >= 0; i -= 1) if (!compatible(options[i]!.female, options[i]!.male, tuning)) options.splice(i, 1)
   }
   if (!tuning.mateChoice.enabled) {
     options.sort((a, b) => a.d - b.d || a.female.id - b.female.id || a.male.id - b.male.id)

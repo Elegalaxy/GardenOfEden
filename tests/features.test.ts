@@ -16,7 +16,7 @@ import { noDiploid } from './variants.ts'
 /** Eden seed a at 5,000 ticks on the shipped rules (the same pin as tests/terrain.test.ts). */
 const PIN_A_5000 = '03cc23ee3c4d0701'
 
-const IDS: WorldFeature[] = ['poison', 'terrain', 'culture', 'predatorSexes', 'resistance', 'localPrey']
+const IDS: WorldFeature[] = ['poison', 'terrain', 'culture', 'predatorSexes', 'resistance', 'localPrey', 'speciation']
 
 const DISCS = [
   { x: 75, y: 5, radius: 8.75 },
@@ -94,6 +94,7 @@ describe('what a feature changes', () => {
     expect(tuning.culture).toEqual({ ...rules.tuning.culture, enabled: true, perLesson: 3, teachEvery: 50, teachRadius: 3, teachKinds: ['water', 'shelter'], beyondSense: false })
     expect(tuning.predator.sexes).toEqual({ enabled: true, mateRange: 145, loneAfter: 1500, killsPerCub: 2, crossover: true })
     expect(tuning.predator.localPrey).toEqual({ ...rules.tuning.predator.localPrey, enabled: true })
+    expect(tuning.speciation).toEqual({ enabled: true, maxDistance: 0.12, minClusterSize: 5 })
     expect(tuning.resistance).toEqual({
       ...rules.tuning.resistance,
       enabled: true,

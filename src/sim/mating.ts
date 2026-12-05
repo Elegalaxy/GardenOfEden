@@ -8,10 +8,12 @@
 // touches, so the cost does not grow with the population. No random draws. Ties go to the lowest id.
 // Mate choice (G1, kin.ts): with it on, a male skips females who are close kin and takes the nearest
 // other one; only if none is in range does he take the nearest kin (when lastResort), else no mate.
+// Speciation (SP1, species.ts): with it on, a female whose genes are too far from his is never a choice (strict, no last resort).
 
 import { kinship } from './kin.ts'
 import { distance } from './perception.ts'
 import { meetsReproductionNeeds } from './reproduction.ts'
+import { compatible } from './species.ts'
 import type { Bot, Tuning } from './types.ts'
 
 const CELL = 4
@@ -43,9 +45,15 @@ export function buildMateIndex(bots: readonly Bot[], tuning: Tuning): MateIndex 
 }
 
 /** The nearest indexed female within `radius` of the bot (ties: lowest id), or null. */
-export function nearestMate(index: MateIndex, bot: Bot, radius: number, choice: Tuning['mateChoice'] | null = null): Bot | null {
+export function nearestMate(
+  index: MateIndex,
+  bot: Bot,
+  radius: number,
+  choice: Tuning['mateChoice'] | null = null,
+  species: Pick<Tuning, 'speciation' | 'mutation'> | null = null,
+): Bot | null {
   if (index.count === 0) return null
-  if (choice !== null) return nearestMateChoosy(index, bot, radius, choice)
+  if (choice !== null) return nearestMateChoosy(index, bot, radius, choice, species)
   let best: Bot | null = null
   let bestDistance = Infinity
   const x0 = Math.floor((bot.x - radius) / CELL)
@@ -69,7 +77,7 @@ export function nearestMate(index: MateIndex, bot: Bot, radius: number, choice: 
 }
 
 /** Mate choice (G1): nearest non-kin female, else (lastResort) the nearest kin one; ties lowest id. */
-function nearestMateChoosy(index: MateIndex, bot: Bot, radius: number, choice: Tuning['mateChoice']): Bot | null {
+function nearestMateChoosy(index: MateIndex, bot: Bot, radius: number, choice: Tuning['mateChoice'], species: Pick<Tuning, 'speciation' | 'mutation'> | null): Bot | null {
   let bestFree: Bot | null = null
   let freeDistance = Infinity
   let bestKin: Bot | null = null
@@ -85,7 +93,8 @@ function nearestMateChoosy(index: MateIndex, bot: Bot, radius: number, choice: T
       for (const other of list) {
         const d = distance(bot.x, bot.y, other.x, other.y)
         if (d > radius) continue
-        if (kinship(bot, other) >= choice.avoidAt) {
+        if (species !== null && !compatible(bot, other, species)) continue
+        if (choice.enabled && kinship(bot, other) >= choice.avoidAt) {
           if (d < kinDistance || (d === kinDistance && bestKin !== null && other.id < bestKin.id)) {
             bestKin = other
             kinDistance = d

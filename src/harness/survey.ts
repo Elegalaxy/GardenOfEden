@@ -36,6 +36,8 @@
 // rejected (dashes with the rule off), and the concentration, sampled every 500 ticks after the warmup (for every run, rule on or off): the mean over living predators of
 // the bots within `localPrey.radius` of the home divided by the bots a uniform spread would put there (bots * pi * r^2 / (w * h)); 1 is no clustering, a dash with no sample.
 // `withoutLocalPrey` and `--no-local-prey` switch the rule off.
+// SP1 (speciation, `--feature speciation`) appends `spp sppMax big%` after those: the species (breeding groups of at least `minClusterSize` bots, species.ts) alive at the end, the most seen in
+// the samples taken every 1000 ticks, and the share of the living bots in the largest group (dashes with the rule off; `--no-speciation` switches it off).
 // D1 (diploid genes) appends `het% carr% cSD` last: the percentage of (bot, trait) pairs whose two alleles differ by more than `diploid.hetTolerance` of the expressed value, the percentage
 // of living bots with such a hidden pair on a gene whose dominance is not 0.5 (dashes with diploid off; `--diploid` or `--set diploid.enabled=true` switch it on, `withoutDiploid` and `--no-diploid` off),
 // and the standard deviation of caution among the bots alive at the end (for every run, diploid or not; a dash with nobody alive).
@@ -44,6 +46,7 @@
 
 import { isElder } from '../sim/culture.ts'
 import { diploidStats } from '../sim/diploid.ts'
+import { speciesClusters } from '../sim/species.ts'
 import { stateHash } from '../sim/hash.ts'
 import { step } from '../sim/step.ts'
 import { harmOn } from '../sim/predators.ts'
@@ -127,6 +130,8 @@ export type SeedSurvey = {
   diploid: { het: number; carriers: number } | null
   /** Standard deviation of caution among the bots alive at the end; null with nobody alive. */
   cautionSd: number | null
+  /** Speciation (SP1): species at the end, the most species seen in a sample every 1000 ticks, and the percentage of living bots in the largest group; null with the rule off. */
+  species: { count: number; max: number; bigShare: number } | null
   hash: string
   /** Scripted commands the sim refused. */
   refused: string[]
@@ -197,6 +202,11 @@ export function withoutPoison(rules: Rules): Rules {
 /** The same rules with culture off: `--no-culture` (C1). */
 export function withoutCulture(rules: Rules): Rules {
   return { ...rules, tuning: { ...rules.tuning, culture: { ...rules.tuning.culture, enabled: false } } }
+}
+
+/** The same rules with speciation off: `--no-speciation` (SP1). */
+export function withoutSpeciation(rules: Rules): Rules {
+  return { ...rules, tuning: { ...rules.tuning, speciation: { ...rules.tuning.speciation, enabled: false } } }
 }
 
 /** The same rules with diploid genes off: `--no-diploid` (D1). */
@@ -380,6 +390,7 @@ export function surveySeed(
   let elderBotTicks = 0
   let allBotTicks = 0
   let oneSexTicks = 0
+  let speciesMax = 0
   let concSum = 0
   let concSamples = 0
   const gapTracker = createGapTracker()
@@ -417,6 +428,7 @@ export function surveySeed(
           if (onRough(rough, node.x, node.y)) predTicksRough += 1
         }
       }
+      if (rules.tuning.speciation.enabled && world.tick % 1000 === 0) speciesMax = Math.max(speciesMax, speciesClusters(world.bots, rules.tuning).count)
       if ((world.tick - warmup) % 500 === 0 && world.bots.length > 0) {
         const radius = rules.tuning.predator.localPrey.radius
         const expected = (world.bots.length * Math.PI * radius * radius) / (world.width * world.height)
@@ -528,9 +540,17 @@ export function surveySeed(
     concentration: concSamples === 0 ? null : concSum / concSamples,
     diploid: world.diploid === undefined ? null : diploidPercent(world, rules),
     cautionSd: cautionSd(world),
+    species: speciesSummary(world, rules, speciesMax),
     hash: stateHash(world),
     refused,
   }
+}
+
+/** Species at the end, the most seen in a sample, and the largest group's share of the living bots (SP1); null with the rule off. */
+function speciesSummary(world: World, rules: Rules, seenMax: number): SeedSurvey['species'] {
+  if (!rules.tuning.speciation.enabled) return null
+  const clusters = speciesClusters(world.bots, rules.tuning)
+  return { count: clusters.count, max: Math.max(seenMax, clusters.count), bigShare: 100 * clusters.largestShare }
 }
 
 /** Heterozygosity and carrier shares of the living bots as percentages (D1). */
@@ -567,7 +587,7 @@ function resistanceSummary(world: World, rules: Rules): SeedSurvey['resistance']
 }
 
 export function formatSurvey(rows: SeedSurvey[]): string {
-  const head = ['seed', 'final', 'min', 'max', 'births', 'starve', 'thirst', 'danger', 'plague', 'meteor', 'predator', 'age', 'sense', 'caution', 'reproAt', 'metab', 'sprint', 'longev', 'hardy', 'wary', 'ruin%', 'learned', 'lineage', 'pruned', 'pAge', 'fem', 'inb', 'preds', 'pMin', 'pMax', 'pBorn', 'pArr', 'pStarve', 'pAged', 'huntGap', 'idle', 'pZero', 'pCap%', 'pCorr', 'pCorrL', 'pLag', 'pLeft', 'pSense', 'pSpeed', 'pStam', 'pGen', 'pois', 'tox', 'toxK', 'inb%', 'pEvt', 'rgh%', 'pRgh%', 'sick', 'inf', 'rec', 'dis', 'taught', 'eld%', 'pFem', 'pMale', 'pMated', 'pAlone', '1sex%', 'res0', 'res', 'resMax', 'lLeft', 'lBlock', 'lConc', 'het%', 'carr%', 'cSD']
+  const head = ['seed', 'final', 'min', 'max', 'births', 'starve', 'thirst', 'danger', 'plague', 'meteor', 'predator', 'age', 'sense', 'caution', 'reproAt', 'metab', 'sprint', 'longev', 'hardy', 'wary', 'ruin%', 'learned', 'lineage', 'pruned', 'pAge', 'fem', 'inb', 'preds', 'pMin', 'pMax', 'pBorn', 'pArr', 'pStarve', 'pAged', 'huntGap', 'idle', 'pZero', 'pCap%', 'pCorr', 'pCorrL', 'pLag', 'pLeft', 'pSense', 'pSpeed', 'pStam', 'pGen', 'pois', 'tox', 'toxK', 'inb%', 'pEvt', 'rgh%', 'pRgh%', 'sick', 'inf', 'rec', 'dis', 'taught', 'eld%', 'pFem', 'pMale', 'pMated', 'pAlone', '1sex%', 'res0', 'res', 'resMax', 'lLeft', 'lBlock', 'lConc', 'het%', 'carr%', 'cSD', 'spp', 'sppMax', 'big%']
     .map((c) => c.padStart(9))
     .join('')
   const lines = rows.map((r) =>
@@ -645,6 +665,9 @@ export function formatSurvey(rows: SeedSurvey[]): string {
       r.diploid === null ? '-' : r.diploid.het.toFixed(1),
       r.diploid === null ? '-' : r.diploid.carriers.toFixed(1),
       r.cautionSd === null ? '-' : r.cautionSd.toFixed(3),
+      r.species === null ? '-' : r.species.count,
+      r.species === null ? '-' : r.species.max,
+      r.species === null ? '-' : r.species.bigShare.toFixed(0),
     ]
       .map((cell) => String(cell).padStart(9))
       .join(''),

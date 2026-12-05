@@ -13,7 +13,7 @@ export type RngStreamName = (typeof RNG_STREAM_NAMES)[number]
  * A rule that is built but off, which a new world may opt into. The order here is the canonical order (feature lists are kept
  * in it). The sim never reads this type: content turns a list into rules and a preset (src/content/features.ts).
  */
-export type WorldFeature = 'poison' | 'terrain' | 'culture' | 'predatorSexes' | 'resistance' | 'localPrey'
+export type WorldFeature = 'poison' | 'terrain' | 'culture' | 'predatorSexes' | 'resistance' | 'localPrey' | 'speciation'
 
 /** The map size a new world may pick. The sim never reads this type: content turns it into rules and a preset (src/content/sizes.ts). */
 export type MapSizeId = 'standard' | 'large' | 'huge'
@@ -969,6 +969,15 @@ export type Tuning = {
     dominance: Record<TraitName, number>
     mutationScale: number
     hetTolerance: number
+  }
+  /**
+   * Speciation (SP1, off in Eden; needs diploid genes): with `enabled`, two bots whose genetic distance (species.ts, 0 to 1 over the eight traits'
+   * alleles) exceeds `maxDistance` never mate. `minClusterSize` is the smallest breeding group the observers count as a species. Draws nothing.
+   */
+  speciation: {
+    enabled: boolean
+    maxDistance: number
+    minClusterSize: number
   }
 }
 

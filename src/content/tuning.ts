@@ -359,4 +359,7 @@ export const tuning: Tuning = {
     mutationScale: 1,
     hetTolerance: 0.02,
   },
+  // Speciation (SP1, off in Eden, pickable per new world; needs diploid): two bots whose genetic distance (src/sim/species.ts) is above `maxDistance` never mate; groups of at least
+  // `minClusterSize` bots count as species in the harness and the UI. Settings of the feature live in features.ts. Draws nothing.
+  speciation: { enabled: false, maxDistance: 0.12, minClusterSize: 5 },
 }

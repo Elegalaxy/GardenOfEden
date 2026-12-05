@@ -11,6 +11,7 @@ import { checkPerception } from './perception.ts'
 import { checkLocalPrey } from './localPrey.ts'
 import { addDen, checkEcology, checkPredatorHarm, checkPrey, startLife } from './predators.ts'
 import { checkMateChoice } from './kin.ts'
+import { checkSpeciation } from './species.ts'
 import { checkCulture } from './culture.ts'
 import { checkDisease } from './disease.ts'
 import { checkResistance } from './resistance.ts'
@@ -183,6 +184,7 @@ export function createWorld(seed: string, preset: Preset, rules: Rules): World {
   checkDiploid(rules.tuning)
   checkTerrain(rules.tuning.terrain)
   checkMateChoice(rules.tuning.mateChoice)
+  checkSpeciation(rules.tuning)
   checkScript(preset)
 
   const world: World = {

@@ -64,6 +64,13 @@ export const FEATURES: readonly FeatureInfo[] = [
     caveat: 'Fails the 60k caution bar at every setting tried (best 0.405, bar 0.41): fewer predators weaken selection for caution.',
     pickable: true,
   },
+  {
+    id: 'speciation',
+    label: 'Speciation',
+    summary: 'Bots whose genes have drifted too far apart will not mate, so a population can split into separate species.',
+    caveat: 'Passes the 20,000 and 60,000-tick bars at a maximum gene distance of 0.12, but no population has split into two species in any run (at most one group was ever seen); tighter settings (0.10 or less) fail the bars or die out.',
+    pickable: true,
+  },
 ]
 
 const POISON: Partial<Tuning['poison']> = { enabled: true, toxicCount: 2, damagePerUnit: 3 }
@@ -81,6 +88,8 @@ const TERRAIN_DISCS: NonNullable<Preset['terrain']> = [
 const CULTURE: Partial<Tuning['culture']> = { enabled: true, perLesson: 3, teachEvery: 50, teachRadius: 3, teachKinds: ['water', 'shelter'], beyondSense: false }
 
 const PREDATOR_SEXES: Partial<Tuning['predator']['sexes']> = { enabled: true, mateRange: 145, loneAfter: 1500, killsPerCub: 2, crossover: true }
+
+const SPECIATION: Partial<Tuning['speciation']> = { enabled: true, maxDistance: 0.12, minClusterSize: 5 }
 
 const LOCAL_PREY: Partial<Tuning['predator']['localPrey']> = { enabled: true }
 
@@ -115,6 +124,9 @@ const APPLY: Record<WorldFeature, (tuning: Tuning) => void> = {
   },
   localPrey: (tuning) => {
     tuning.predator.localPrey = { ...tuning.predator.localPrey, ...structuredClone(LOCAL_PREY) }
+  },
+  speciation: (tuning) => {
+    tuning.speciation = { ...tuning.speciation, ...structuredClone(SPECIATION) }
   },
 }
 
