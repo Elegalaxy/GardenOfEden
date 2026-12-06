@@ -12,6 +12,9 @@
 //             Inspector print the group size, so the colour is never the only cue.
 //   home      (only in a world with home ranges, TR1) the coarse 20-cell block of the map the bot's home lies in: one colour a block, bloodlineColour of the golden-angle hue of the block number.
 //             A bot without a home is the neutral tan. The Inspector prints the distance from home and the map shows the selected bot's home ring, so the colour is never the only cue.
+//   resistance (only in a run with disease resistance, R1) the bot's inherited resistance against the founders' mean: a bot at or below it (or any bot before the first outbreak, when no gene
+//             exists yet) is the neutral tan; above it a 4-step sequential ramp (violet to pink, each at least 3:1 against the map) up to the highest living value. The legend prints the
+//             founders' mean, the living mean and the max, and the Inspector prints the selected bot's own number, so the colour is never the only cue.
 //   illness   the bot's disease stage: healthy a calm tan, exposed amber, sick red-orange, immune teal (each at
 //             least 3:1 against the map). The map's illness rings and dot (render.ts drawIllness) stay on in every
 //             mode, so the stage is told apart by shape too.
@@ -22,7 +25,7 @@ import { TRAIT_NAMES } from '../sim/traits.ts'
 import type { Bot, TraitName } from '../sim/types.ts'
 import type { IllnessStage } from './protocol.ts'
 
-export const BOT_COLOUR_MODES = ['plain', 'bloodline', 'sex', 'trait', 'illness', 'species', 'home'] as const
+export const BOT_COLOUR_MODES = ['plain', 'bloodline', 'sex', 'trait', 'illness', 'species', 'home', 'resistance'] as const
 export type BotColourMode = (typeof BOT_COLOUR_MODES)[number]
 
 export const BOT_COLOUR_LABEL: Record<BotColourMode, string> = {
@@ -33,6 +36,7 @@ export const BOT_COLOUR_LABEL: Record<BotColourMode, string> = {
   illness: 'Illness',
   species: 'Species',
   home: 'Home area',
+  resistance: 'Resistance',
 }
 
 /** The colour setting the page keeps: a mode, and which trait the `trait` mode shows. */
@@ -51,13 +55,32 @@ export const TRAIT_RAMP: readonly string[] = ['#8a7fd8', '#5aa0e0', '#3fc1b0', '
 export const HEALTHY_FILL = '#c9b98a'
 export const ILLNESS_FILL: Record<IllnessStage, string> = { exposed: '#ffb020', sick: '#ff5a36', immune: '#2ec4b6' }
 
+/** The resistance ramp, weakest above the founders' mean to strongest (each at least 3:1 against #141a24). */
+export const RESIST_RAMP: readonly string[] = ['#9d8cf0', '#c27af0', '#ee6fd8', '#ff8fb8']
+
 export type TraitRange = { min: number; max: number }
 
-export type ColourBot = Pick<Bot, 'hue' | 'sex' | 'traits'> & { illnessStage?: IllnessStage; speciesGroup?: number; home?: { x: number; y: number } }
+export type ColourBot = Pick<Bot, 'hue' | 'sex' | 'traits'> & { illnessStage?: IllnessStage; speciesGroup?: number; home?: { x: number; y: number }; resist?: number }
 
-/** The modes a run offers: all of them, except Species unless the run has speciation. */
-export function colourModesFor(hasSpecies: boolean, hasHome = false): readonly BotColourMode[] {
-  return BOT_COLOUR_MODES.filter((mode) => (mode !== 'species' || hasSpecies) && (mode !== 'home' || hasHome))
+/** The modes a run offers: all of them, except Species, Home area and Resistance unless the run has that rule. */
+export function colourModesFor(hasSpecies: boolean, hasHome = false, hasResistance = false): readonly BotColourMode[] {
+  return BOT_COLOUR_MODES.filter((mode) => (mode !== 'species' || hasSpecies) && (mode !== 'home' || hasHome) && (mode !== 'resistance' || hasResistance))
+}
+
+/** Resistance within this of the founders' mean still counts as "at the mean" (the packed column is Float32). */
+export const RESIST_EPSILON = 0.005
+
+/** The range the resistance ramp spans: the founders' mean up to the highest living value; null before the first outbreak (no gene yet) or with nobody alive. */
+export function resistRange(stats: { founderMean: number; max: number | null } | undefined): TraitRange | null {
+  if (stats === undefined || stats.max === null) return null
+  return { min: stats.founderMean, max: stats.max }
+}
+
+/** The ramp colour of a resistance above the range's start, or the neutral tan at or below it. */
+export function resistFill(resist: number | undefined, range: TraitRange | null): string {
+  if (resist === undefined || range === null || resist <= range.min + RESIST_EPSILON || !(range.max > range.min)) return HEALTHY_FILL
+  const t = (resist - range.min) / (range.max - range.min)
+  return RESIST_RAMP[Math.min(RESIST_RAMP.length - 1, Math.max(0, Math.floor(t * RESIST_RAMP.length)))]!
 }
 
 /** Side of the coarse blocks (cells) the Home area colour tells apart. */
@@ -69,8 +92,8 @@ export function homeBlock(home: { x: number; y: number }): number {
 }
 
 /** The next mode in the cycle plain, bloodline, sex, trait, illness, (species,) plain (the C key); Species only when the run has speciation. */
-export function nextBotColourMode(mode: BotColourMode, hasSpecies = false, hasHome = false): BotColourMode {
-  const modes = colourModesFor(hasSpecies, hasHome)
+export function nextBotColourMode(mode: BotColourMode, hasSpecies = false, hasHome = false, hasResistance = false): BotColourMode {
+  const modes = colourModesFor(hasSpecies, hasHome, hasResistance)
   const at = modes.indexOf(mode)
   return modes[(at + 1) % modes.length]!
 }
@@ -107,7 +130,7 @@ export function bloodlineColour(hue: number): string {
   return `hsl(${Math.round(hue * 10) / 10} 70% ${lightness}%)`
 }
 
-/** The fill of a bot. `range` is the population's range of `trait` (only read in `trait` mode). */
+/** The fill of a bot. `range` is the population's range of `trait` in `trait` mode, and `resistRange` of the run in `resistance` mode (only read there). */
 export function botFill(bot: ColourBot, mode: BotColourMode, trait: TraitName, range: TraitRange | null): string {
   switch (mode) {
     case 'plain':
@@ -124,6 +147,8 @@ export function botFill(bot: ColourBot, mode: BotColourMode, trait: TraitName, r
       return bot.speciesGroup === undefined ? HEALTHY_FILL : bloodlineColour(goldenHue(bot.speciesGroup))
     case 'home':
       return bot.home === undefined ? HEALTHY_FILL : bloodlineColour(goldenHue(homeBlock(bot.home)))
+    case 'resistance':
+      return resistFill(bot.resist, range)
   }
 }
 

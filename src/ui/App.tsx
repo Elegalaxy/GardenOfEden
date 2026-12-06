@@ -110,7 +110,7 @@ function Legend() {
       {run.resistance.enabled && (
         <li>
           <span className="key key-rule" aria-hidden="true">×</span> Disease resistance
-          <span className="legend-note">inherited, wakes at the first outbreak; no map mark, see the Inspector</span>
+          <span className="legend-note">inherited, wakes at the first outbreak; no map mark, see the Inspector; colour by Resistance</span>
         </li>
       )}
       {run.speciation.enabled && (

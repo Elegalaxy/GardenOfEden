@@ -14,6 +14,7 @@ import {
   HEALTHY_FILL,
   ILLNESS_FILL,
   MALE_FILL,
+  RESIST_RAMP,
   TRAIT_RAMP,
   bloodlineColour,
   isBotColourKey,
@@ -23,7 +24,7 @@ import type { BotColourMode } from './botColour.ts'
 import { outbreakSummary } from './eventInfo.ts'
 import { TRAIT_LABEL, formatTrait } from './labels.ts'
 import { cycleBotColour, setBotColour, useStoreValue } from './store.ts'
-import { homeLinkLabel, speciesLabel } from './labels.ts'
+import { LATENT_RESISTANCE, homeLinkLabel, resistanceSummary, speciesLabel } from './labels.ts'
 import { isTypingTarget } from './typing.ts'
 
 /** A few hues across the wheel, for the bloodline legend. */
@@ -33,6 +34,7 @@ function Legend({ mode, trait }: { mode: BotColourMode; trait: TraitName }) {
   const bots = useStoreValue((s) => s.world.bots)
   const stats = useStoreValue((s) => s.world.speciesStats)
   const homeLink = useStoreValue((s) => s.world.homeLink)
+  const resistance = useStoreValue((s) => s.world.resistanceStats)
   if (mode === 'plain') {
     return <p className="colour-legend">All bots the same colour. Pick a mode to tell families, sexes or a trait apart.</p>
   }
@@ -86,6 +88,23 @@ function Legend({ mode, trait }: { mode: BotColourMode; trait: TraitName }) {
       </p>
     )
   }
+  if (mode === 'resistance') {
+    return (
+      <p className="colour-legend figure" title="Tan = at or below the founders' mean resistance, or no gene yet. Violet to pink = stronger, up to the highest alive. The Inspector prints a selected bot's own number.">
+        <span className="colour-dot" style={{ backgroundColor: HEALTHY_FILL }} aria-hidden="true" />
+        <span className="colour-ramp" aria-hidden="true">
+          {RESIST_RAMP.map((colour) => (
+            <span key={colour} className="colour-step" style={{ backgroundColor: colour }} />
+          ))}
+        </span>
+        {resistance === undefined ? (
+          <span className="colour-note">No outbreak yet: {LATENT_RESISTANCE}</span>
+        ) : (
+          <span className="colour-note">{`×${resistance.founderMean.toFixed(2)} founders · ${resistanceSummary(resistance)}`}</span>
+        )}
+      </p>
+    )
+  }
   if (mode === 'illness') {
     const summary = outbreakSummary(bots)
     const stages: [string, string][] = [
@@ -130,12 +149,13 @@ export function BotColourControl() {
   const { mode, trait } = useStoreValue((s) => s.botColour)
   const hasSpecies = useStoreValue((s) => s.world.features.includes('speciation'))
   const hasHome = useStoreValue((s) => s.world.features.includes('territory'))
-  const modes = colourModesFor(hasSpecies, hasHome)
+  const hasResistance = useStoreValue((s) => s.world.features.includes('resistance'))
+  const modes = colourModesFor(hasSpecies, hasHome, hasResistance)
 
   // A world without speciation has no Species mode: fall back to plain if the page was left on it.
   useEffect(() => {
-    if ((mode === 'species' && !hasSpecies) || (mode === 'home' && !hasHome)) setBotColour({ mode: 'plain' })
-  }, [mode, hasSpecies, hasHome])
+    if ((mode === 'species' && !hasSpecies) || (mode === 'home' && !hasHome) || (mode === 'resistance' && !hasResistance)) setBotColour({ mode: 'plain' })
+  }, [mode, hasSpecies, hasHome, hasResistance])
 
   useEffect(() => {
     const onKeyDown = (event: globalThis.KeyboardEvent): void => {

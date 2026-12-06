@@ -75,6 +75,8 @@ export type ViewBot = Omit<Bot, 'memory' | 'illness' | 'resist'> & {
   speciesGroup?: number
   /** ...and the size of that species. */
   speciesSize?: number
+  /** Disease resistance (R1): present only with the packed resist column, i.e. in a run whose gene exists and for a bot that carries it. Float32 precision: a colour value, not the exact gene. */
+  resist?: number
 }
 
 /**
@@ -89,6 +91,8 @@ export type PackedBots = {
   species?: Int32Array
   /** Home ranges (TR1), only in a world with the rule on: two Float32 numbers per bot in the same order: its home x and y (NaN without a home). */
   home?: Float32Array
+  /** Disease resistance (R1), only in a run whose gene exists (World.resistance, after the first outbreak): one Float32 per bot in the same order (NaN for a bot without the gene). */
+  resist?: Float32Array
 }
 
 /** Species among the living (SP1): the groups of at least `minClusterSize` bots, and the largest group's share of the living (0 to 1). */
@@ -217,5 +221,6 @@ export function transferListOf(msg: FromWorker): ArrayBuffer[] {
   const list = [bots.f64.buffer as ArrayBuffer, bots.i32.buffer as ArrayBuffer]
   if (bots.species !== undefined) list.push(bots.species.buffer as ArrayBuffer)
   if (bots.home !== undefined) list.push(bots.home.buffer as ArrayBuffer)
+  if (bots.resist !== undefined) list.push(bots.resist.buffer as ArrayBuffer)
   return list
 }

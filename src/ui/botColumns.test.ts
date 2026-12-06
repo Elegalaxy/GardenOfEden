@@ -152,6 +152,20 @@ describe('packBots / unpackBots', () => {
     expect('home' in unpackBots(packBots(w.bots))[0]!).toBe(false)
   })
 
+  it('carries the resist column only when asked, NaN for a bot without the gene', () => {
+    const w = createWorld('resist-cols', edenPreset, rules)
+    w.bots[0]!.resist = 1.375
+    const packed = packBots(w.bots, null, false, true)
+    expect(packed.resist).toHaveLength(w.bots.length)
+    expect(packedBuffers(packed)).toHaveLength(3)
+    const out = unpackBots(packed)
+    expect(out[0]!.resist).toBe(1.375)
+    expect('resist' in out[1]!).toBe(false)
+    expect(packBots(w.bots).resist).toBeUndefined()
+    expect('resist' in unpackBots(packBots(w.bots))[0]!).toBe(false)
+    expect(packedBuffers(packBots(w.bots, null, true, true))).toHaveLength(4)
+  })
+
   it('handles an empty list', () => {
     const packed = packBots([])
     expect(packed.count).toBe(0)

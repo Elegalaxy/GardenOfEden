@@ -124,7 +124,7 @@ export function buildFrame(world: World, run: RunInfo, selectedId: number | null
     fast: {
       tick: world.tick,
       nodes: world.nodes,
-      bots: packBots(world.bots, species, homeLink !== null),
+      bots: packBots(world.bots, species, homeLink !== null, world.resistance !== undefined),
       events: world.events,
       totalBirths: world.totalBirths,
       inbredBirths: world.inbredBirths,

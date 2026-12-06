@@ -30,7 +30,7 @@ import { isHungry } from '../sim/predators.ts'
 import { predatorTrait } from '../sim/predatorTraits.ts'
 import type { ActiveEvent, Den, NodeKind, Tuning, World, WorldNode } from '../sim/types.ts'
 import type { Camera } from './camera.ts'
-import { DEFAULT_BOT_COLOUR, botFill, botShape, traitRange } from './botColour.ts'
+import { DEFAULT_BOT_COLOUR, botFill, botShape, resistRange, traitRange } from './botColour.ts'
 import type { BotColour } from './botColour.ts'
 import { PREDATOR_BODY_CELLS, PREDATOR_MIN_DRAWN_PX, PREDATOR_SEXED_SCALE, botPosition,findBot, findNode, predatorPosition } from './geometry.ts'
 import type { Cell, Layout } from './geometry.ts'
@@ -875,7 +875,7 @@ export function drawWorld(
 
   const adultAge = tuning.bot.adultAge
   const { mode, trait } = botColour
-  const range = mode === 'trait' ? traitRange(world.bots, trait) : null
+  const range = mode === 'trait' ? traitRange(world.bots, trait) : mode === 'resistance' ? resistRange(world.resistanceStats) : null
   for (const bot of world.bots) {
     const position = botPosition(bot, alpha)
     const x = offsetX + position.x * scale

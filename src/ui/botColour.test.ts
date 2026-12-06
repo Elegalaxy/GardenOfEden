@@ -8,6 +8,7 @@ import {
   ILLNESS_FILL,
   MALE_FILL,
   PLAIN_FILL,
+  RESIST_RAMP,
   TRAIT_RAMP,
   bloodlineColour,
   botFill,
@@ -17,6 +18,8 @@ import {
   isBotColourKey,
   nextBotColourMode,
   rampStep,
+  resistFill,
+  resistRange,
   traitRange,
 } from './botColour.ts'
 import type { ColourBot } from './botColour.ts'
@@ -48,7 +51,7 @@ function hslToHex(h: number, s: number, l: number): string {
 
 describe('mode cycle and key', () => {
   it('cycles plain, bloodline, sex, trait, illness, plain', () => {
-    expect(BOT_COLOUR_MODES).toEqual(['plain', 'bloodline', 'sex', 'trait', 'illness', 'species', 'home'])
+    expect(BOT_COLOUR_MODES).toEqual(['plain', 'bloodline', 'sex', 'trait', 'illness', 'species', 'home', 'resistance'])
     expect(nextBotColourMode('plain')).toBe('bloodline')
     expect(nextBotColourMode('trait')).toBe('illness')
     expect(nextBotColourMode('illness')).toBe('plain')
@@ -58,7 +61,7 @@ describe('mode cycle and key', () => {
   it('offers Species, and cycles to it, only in a run with speciation', () => {
     expect(colourModesFor(false)).toEqual(['plain', 'bloodline', 'sex', 'trait', 'illness'])
     expect(colourModesFor(true)).toEqual(['plain', 'bloodline', 'sex', 'trait', 'illness', 'species'])
-    expect(colourModesFor(true, true)).toEqual(BOT_COLOUR_MODES)
+    expect(colourModesFor(true, true)).toEqual(BOT_COLOUR_MODES.filter((mode) => mode !== 'resistance'))
     expect(colourModesFor(false, true)).toEqual(['plain', 'bloodline', 'sex', 'trait', 'illness', 'home'])
     expect(nextBotColourMode('illness', false, true)).toBe('home')
     expect(nextBotColourMode('home', false, true)).toBe('plain')
@@ -152,6 +155,41 @@ describe('home mode', () => {
     expect(fill({ x: 25, y: 5 })).toBe(bloodlineColour(goldenHue(homeBlock({ x: 25, y: 5 }))))
     expect(fill()).toBe(HEALTHY_FILL)
     expect(botFill(bot({ home: { x: 5, y: 5 } }), 'plain', 'caution', null)).toBe(PLAIN_FILL)
+  })
+})
+
+describe('resistance mode', () => {
+  const range = resistRange({ founderMean: 1.2, max: 1.6 })
+  const fill = (resist?: number, r = range): string => botFill(bot(resist === undefined ? {} : { resist }), 'resistance', 'caution', r)
+
+  it('is offered only in a run with the feature, last in the cycle', () => {
+    expect(colourModesFor(false, false, true)).toEqual(['plain', 'bloodline', 'sex', 'trait', 'illness', 'resistance'])
+    expect(colourModesFor(false)).not.toContain('resistance')
+    expect(colourModesFor(true, true, true)).toEqual(BOT_COLOUR_MODES)
+    expect(nextBotColourMode('illness', false, false, true)).toBe('resistance')
+    expect(nextBotColourMode('resistance', false, false, true)).toBe('plain')
+    expect(nextBotColourMode('illness')).toBe('plain')
+    expect(BOT_COLOUR_LABEL.resistance).toBe('Resistance')
+  })
+
+  it('is neutral at or below the founders mean and before any gene, then climbs the ramp', () => {
+    expect(fill(1.2)).toBe(HEALTHY_FILL)
+    expect(fill(1.0)).toBe(HEALTHY_FILL)
+    expect(fill(undefined)).toBe(HEALTHY_FILL)
+    expect(fill(1.5, null)).toBe(HEALTHY_FILL)
+    expect(resistRange(undefined)).toBeNull()
+    expect(resistRange({ founderMean: 1.2, max: null })).toBeNull()
+    expect(fill(1.25)).toBe(RESIST_RAMP[0])
+    expect(fill(1.6)).toBe(RESIST_RAMP[RESIST_RAMP.length - 1])
+    expect(fill(1.45)).toBe(RESIST_RAMP[2])
+    expect(resistFill(1.5, { min: 1.2, max: 1.2 })).toBe(HEALTHY_FILL)
+    expect(botFill(bot({ resist: 1.5 }), 'plain', 'caution', range)).toBe(PLAIN_FILL)
+  })
+
+  it('keeps every colour at 3:1 on the map and all different', () => {
+    const colours = [HEALTHY_FILL, ...RESIST_RAMP]
+    for (const colour of colours) expect(contrast(colour)).toBeGreaterThanOrEqual(3)
+    expect(new Set(colours).size).toBe(colours.length)
   })
 })
 

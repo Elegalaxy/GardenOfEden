@@ -57,6 +57,21 @@ describe('ViewWorld species', () => {
   })
 })
 
+describe('ViewWorld resistance', () => {
+  it('packs the resist column and stats only once the gene exists', () => {
+    const world = busyWorld()
+    const before = applyFrame(null, structuredClone(buildFrame(world, run(world), null, false)))
+    expect(before.resistanceStats).toBeUndefined()
+    expect('resist' in before.bots[0]!).toBe(false)
+    world.resistance = { stream: world.rng.world, founderMean: 1.2, activatedTick: world.tick }
+    world.bots[0]!.resist = 1.5
+    const after = applyFrame(null, structuredClone(buildFrame(world, run(world), null, false)))
+    expect(after.resistanceStats).toMatchObject({ founderMean: 1.2, max: 1.5 })
+    expect(after.bots[0]!.resist).toBe(1.5)
+    expect('resist' in after.bots[1]!).toBe(false)
+  })
+})
+
 describe('ViewWorld', () => {
   const world = busyWorld()
   const view = toViewWorld(world, 'eden')
