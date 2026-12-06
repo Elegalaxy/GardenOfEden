@@ -99,7 +99,7 @@ describe('pins with culture off', () => {
   })
 
   it('ships off with the C1 numbers', () => {
-    expect(rules.tuning.culture).toEqual({ enabled: false, elderAge: 1800, youngAge: 600, teachRadius: 3, teachEvery: 20, perLesson: 2, teachKinds: ['water', 'shelter'], beyondSense: false })
+    expect(rules.tuning.culture).toEqual({ enabled: false, elderAge: 1800, youngAge: 600, teachRadius: 3, teachEvery: 20, perLesson: 2, teachKinds: ['water', 'shelter'], beyondSense: false, heedFull: 0 })
   })
 
   it('teachElders does nothing while culture is off, even when elders and pupils stand together', () => {
@@ -335,6 +335,9 @@ describe('checkCulture', () => {
     expect(bad({ teachKinds: ['rough'] })).toThrow(/remember/)
     expect(bad({ teachKinds: ['moon' as never] })).toThrow(/remember/)
     expect(bad({ enabled: 'yes' as never })).toThrow(/enabled/)
+    expect(bad({ heedFull: -1 })).toThrow(/heedFull/)
+    expect(bad({ heedFull: NaN })).toThrow(/heedFull/)
+    expect(bad({ heedFull: Infinity })).toThrow(/heedFull/)
   })
   it('is checked by createWorld even with culture off', () => {
     const broken: Rules = { ...rules, tuning: { ...rules.tuning, culture: { ...ok, perLesson: 0 } } }
@@ -420,5 +423,36 @@ describe('beyondSense (C2b)', () => {
     expect(stateHash(a)).toBe(stateHash(run()))
     expect(a.culture!.taught).toBeGreaterThan(0)
     expect(stateHash(replayWorld('a', edenPreset, beyond, a.commands, 4000))).toBe(stateHash(a))
+  })
+})
+
+describe('heedFull (C3)', () => {
+  const KINDS3 = [[1, 5], [2, 5], [4, 5], [5, 5]] as const
+  /** One elder and one pupil with the given caution; the elder knows four places, so perLesson is the only cap. */
+  function taught(caution: number, heedFull: number, perLesson: number): { n: number; refused: number | undefined } {
+    const r = withCulture(rules, { heedFull, perLesson })
+    const w = world(r, [[10, 10, 2000], [11, 10, 100]])
+    w.bots[0]!.memory = KINDS3.map(([id, t]) => entry(id, t))
+    w.bots[1]!.traits.caution = caution
+    teachElders(w, r.tuning)
+    return { n: w.bots[1]!.memory.length, refused: w.culture?.refused }
+  }
+  it('is off by default and adds no refused key', () => {
+    expect(taught(0.1, 0, 3)).toEqual({ n: 3, refused: undefined })
+  })
+  it('refuses a bold pupil, gives a middling one a short lesson and a cautious one the full lesson', () => {
+    expect(taught(0.15, 0.6, 3)).toEqual({ n: 0, refused: 1 })
+    expect(taught(0.25, 0.6, 3)).toEqual({ n: 1, refused: 0 })
+    expect(taught(0.45, 0.6, 3)).toEqual({ n: 2, refused: 0 })
+    expect(taught(0.6, 0.6, 3)).toEqual({ n: 3, refused: 0 })
+    expect(taught(0.9, 0.6, 3)).toEqual({ n: 3, refused: 0 })
+  })
+})
+describe('Eden with heedFull 0', () => {
+  it('seed a at 5,000 ticks keeps the diploid world hash and has no refused key', () => {
+    const w = createWorld('a', edenPreset, rules)
+    while (w.tick < 5000) step(w, rules)
+    expect(stateHash(w)).toBe('3a900349a448ef6d')
+    expect(w.culture).toBeUndefined()
   })
 })

@@ -218,7 +218,7 @@ export function createWorld(seed: string, preset: Preset, rules: Rules): World {
     world.deathsByCause.poison = 0
   }
   // Culture (C1): the counter exists only with culture on, added after the literal so the key stays last.
-  if (rules.tuning.culture.enabled) world.culture = { taught: 0 }
+  if (rules.tuning.culture.enabled) world.culture = rules.tuning.culture.heedFull > 0 ? { taught: 0, refused: 0 } : { taught: 0 }
   const scatteredFood: WorldNode[] = []
 
   for (const spec of preset.nodes) {

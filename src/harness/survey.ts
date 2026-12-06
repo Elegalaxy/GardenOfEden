@@ -40,6 +40,7 @@
 // the samples taken every 1000 ticks, and the share of the living bots in the largest group (dashes with the rule off; `--no-speciation` switches it off).
 // TR1 (home ranges, `--feature territory`) appends `homeD ibd` last: the mean distance of the living bots from their homes at the end, and the correlation (territory.ts homeGeneCorrelation) of two bots'
 // home distance with their genetic distance (positive: bots born near each other are alike; dashes with the rule off or nobody to measure; `--no-territory` switches it off).
+// C3 (`--set culture.heedFull=0.6`) appends `refused` after `ibd`: lessons a pupil refused for being too bold (a dash with heedFull 0 or culture off).
 // D1 (diploid genes) appends `het% carr% cSD` last: the percentage of (bot, trait) pairs whose two alleles differ by more than `diploid.hetTolerance` of the expressed value, the percentage
 // of living bots with such a hidden pair on a gene whose dominance is not 0.5 (dashes with diploid off; `--diploid` or `--set diploid.enabled=true` switch it on, `withoutDiploid` and `--no-diploid` off),
 // and the standard deviation of caution among the bots alive at the end (for every run, diploid or not; a dash with nobody alive).
@@ -121,7 +122,7 @@ export type SeedSurvey = {
   /** Disease (D1): bots sick at the end, bots infected over the run, bots recovered and disease deaths; null with disease off. */
   disease: { sick: number; infected: number; recovered: number; deaths: number } | null
   /** Culture (C1): memory entries taught by elders over the run, and the percentage of bot-ticks after the warmup spent as an elder; null with culture off. */
-  culture: { taught: number; elderShare: number } | null
+  culture: { taught: number; elderShare: number; refused: number | null } | null
   /** Predator sexes (PS1): females and males alive at the end, cubs made by a pair and by a lone parent over the run, and the percentage of ticks after the warmup with only one sex alive; null with the rule off. */
   predSexes: { females: number; males: number; mated: number; alone: number; oneSexShare: number } | null
   /** Disease resistance (R1): the founders' mean, and the mean and highest resist of the bots alive at the end; null with the rule off, never activated, or nobody alive. */
@@ -535,7 +536,7 @@ export function surveySeed(
           deaths: world.deathsByCause.disease ?? 0,
         }
       : null,
-    culture: cultureTracked ? { taught: world.culture?.taught ?? 0, elderShare: allBotTicks === 0 ? 0 : (100 * elderBotTicks) / allBotTicks } : null,
+    culture: cultureTracked ? { taught: world.culture?.taught ?? 0, elderShare: allBotTicks === 0 ? 0 : (100 * elderBotTicks) / allBotTicks, refused: world.culture?.refused ?? null } : null,
     predSexes:
       world.ecology?.sexes === undefined
         ? null
@@ -613,7 +614,7 @@ function resistanceSummary(world: World, rules: Rules): SeedSurvey['resistance']
 }
 
 export function formatSurvey(rows: SeedSurvey[]): string {
-  const head = ['seed', 'final', 'min', 'max', 'births', 'starve', 'thirst', 'danger', 'plague', 'meteor', 'predator', 'age', 'sense', 'caution', 'reproAt', 'metab', 'sprint', 'longev', 'hardy', 'wary', 'ruin%', 'learned', 'lineage', 'pruned', 'pAge', 'fem', 'inb', 'preds', 'pMin', 'pMax', 'pBorn', 'pArr', 'pStarve', 'pAged', 'huntGap', 'idle', 'pZero', 'pCap%', 'pCorr', 'pCorrL', 'pLag', 'pLeft', 'pSense', 'pSpeed', 'pStam', 'pGen', 'pois', 'tox', 'toxK', 'inb%', 'pEvt', 'rgh%', 'pRgh%', 'sick', 'inf', 'rec', 'dis', 'taught', 'eld%', 'pFem', 'pMale', 'pMated', 'pAlone', '1sex%', 'res0', 'res', 'resMax', 'lLeft', 'lBlock', 'lConc', 'het%', 'carr%', 'cSD', 'spp', 'sppMax', 'big%', 'homeD', 'ibd']
+  const head = ['seed', 'final', 'min', 'max', 'births', 'starve', 'thirst', 'danger', 'plague', 'meteor', 'predator', 'age', 'sense', 'caution', 'reproAt', 'metab', 'sprint', 'longev', 'hardy', 'wary', 'ruin%', 'learned', 'lineage', 'pruned', 'pAge', 'fem', 'inb', 'preds', 'pMin', 'pMax', 'pBorn', 'pArr', 'pStarve', 'pAged', 'huntGap', 'idle', 'pZero', 'pCap%', 'pCorr', 'pCorrL', 'pLag', 'pLeft', 'pSense', 'pSpeed', 'pStam', 'pGen', 'pois', 'tox', 'toxK', 'inb%', 'pEvt', 'rgh%', 'pRgh%', 'sick', 'inf', 'rec', 'dis', 'taught', 'eld%', 'pFem', 'pMale', 'pMated', 'pAlone', '1sex%', 'res0', 'res', 'resMax', 'lLeft', 'lBlock', 'lConc', 'het%', 'carr%', 'cSD', 'spp', 'sppMax', 'big%', 'homeD', 'ibd', 'refused']
     .map((c) => c.padStart(9))
     .join('')
   const lines = rows.map((r) =>
@@ -696,6 +697,7 @@ export function formatSurvey(rows: SeedSurvey[]): string {
       r.species === null ? '-' : r.species.bigShare.toFixed(0),
       r.territory === null || r.territory.homeD === null ? '-' : r.territory.homeD.toFixed(1),
       r.territory === null || r.territory.ibd === null ? '-' : r.territory.ibd.toFixed(3),
+      r.culture === null || r.culture.refused === null ? '-' : r.culture.refused,
     ]
       .map((cell) => String(cell).padStart(9))
       .join(''),

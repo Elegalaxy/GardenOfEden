@@ -341,8 +341,8 @@ export const tuning: Tuning = {
   // Culture (C1 mechanics, OFF): elders teach. Every `teachEvery` ticks each young bot (age under `youngAge` x its longevity) takes one lesson from
   // the nearest elder (age from `elderAge` x longevity) within `teachRadius` cells that is not its own mother or father (family sharing covers
   // those): up to `perLesson` memory entries of the `teachKinds` (places only), freshest sighting first, copied only where the pupil lacks the node
-  // or knows an older sighting. Elders learn nothing here. `beyondSense` (C2b) limits lessons to places farther from the pupil than its own sense radius. A user-approved exception to the "no sharing with strangers" rule. No draws. See src/sim/culture.ts.
-  culture: { enabled: false, elderAge: 1800, youngAge: 600, teachRadius: 3, teachEvery: 20, perLesson: 2, teachKinds: ['water', 'shelter'], beyondSense: false },
+  // or knows an older sighting. Elders learn nothing here. `beyondSense` (C2b) limits lessons to places farther from the pupil than its own sense radius. `heedFull` (C3, 0 = off) shrinks a lesson with the pupil's own caution, floor(perLesson x min(1, caution / heedFull)), and refuses it at 0, so cautious pupils heed elders. A user-approved exception to the "no sharing with strangers" rule. No draws. See src/sim/culture.ts.
+  culture: { enabled: false, elderAge: 1800, youngAge: 600, teachRadius: 3, teachEvery: 20, perLesson: 2, teachKinds: ['water', 'shelter'], beyondSense: false, heedFull: 0 },
   logCap: 500,
   // Disease resistance (R1, off): a latent heritable number, given to every living bot at the first outbreak (founders drawn between founderMin and
   // founderMax from their own stream) and inherited by newborns (mother or father, then mutated by `rate` / `strength`, clamped to min..max). Resist r

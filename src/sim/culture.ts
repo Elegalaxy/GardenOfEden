@@ -14,8 +14,12 @@
 // `world.nodes`; a node removed since is skipped) is farther from the pupil than the pupil's own `traits.senseRadius` (plain distance, all-round,
 // no cone), so the `perLesson` slots go to eligible entries only. Off, the lesson code path is exactly C1's.
 //
+// `heedFull` (C3, default 0 = off): the pupil's lesson shrinks with its own caution, limit = floor(perLesson x min(1, caution / heedFull)); a pupil with
+// limit 0 refuses the lesson (counted in `world.culture.refused`, a key that exists only when heedFull > 0). Cautious pupils heed elders; bold ones do not.
+// Exact operations only. Off, the lesson code path is exactly C1's.
+//
 // The elders are indexed in a coarse grid (the mating.ts pattern) built only on lesson ticks, so the work stays linear in the population.
-// No random draws. State: `World.culture` {taught} exists only when culture was on at creation. This file imports only sim files.
+// No random draws. State: `World.culture` {taught, refused with heedFull above 0} exists only when culture was on at creation. This file imports only sim files.
 
 import { mergeMemory } from './family.ts'
 import { distance } from './perception.ts'
@@ -25,7 +29,8 @@ const KNOWN_KINDS: readonly NodeKind[] = ['resource', 'danger', 'shelter', 'ruin
 
 /** Throws when the culture numbers cannot work: ages and radius finite above 0, elderAge above youngAge, teachEvery a whole number from 1, perLesson a whole number from 1, teachKinds a non-empty list of kinds bots remember. */
 export function checkCulture(culture: Tuning['culture']): void {
-  const { elderAge, youngAge, teachRadius, teachEvery, perLesson, teachKinds } = culture
+  const { elderAge, youngAge, teachRadius, teachEvery, perLesson, teachKinds, heedFull } = culture
+  if (!(Number.isFinite(heedFull) && heedFull >= 0)) throw new RangeError(`culture.heedFull must be a finite number from 0, received ${heedFull}`)
   if (typeof culture.beyondSense !== 'boolean') throw new RangeError(`culture.beyondSense must be true or false, received ${String(culture.beyondSense)}`)
   if (typeof culture.enabled !== 'boolean') throw new RangeError(`culture.enabled must be true or false, received ${String(culture.enabled)}`)
   if (!(Number.isFinite(elderAge) && elderAge > 0)) throw new RangeError(`culture.elderAge must be a finite number above 0, received ${elderAge}`)
@@ -101,6 +106,14 @@ export function teachElders(world: World, tuning: Tuning): void {
       }
     }
     if (best === null) continue
+    let limit = culture.perLesson
+    if (culture.heedFull > 0) {
+      limit = Math.floor(culture.perLesson * Math.min(1, pupil.traits.caution / culture.heedFull))
+      if (limit === 0) {
+        if (world.culture.refused !== undefined) world.culture.refused += 1
+        continue
+      }
+    }
     let source = best.memory
     if (culture.beyondSense) {
       const sense = pupil.traits.senseRadius
@@ -109,6 +122,6 @@ export function teachElders(world: World, tuning: Tuning): void {
         return spot !== undefined && distance(pupil.x, pupil.y, spot.x, spot.y) > sense
       })
     }
-    world.culture.taught += mergeMemory(pupil, source, best.id, tuning, live, { kinds: culture.teachKinds, limit: culture.perLesson, mark: true })
+    world.culture.taught += mergeMemory(pupil, source, best.id, tuning, live, { kinds: culture.teachKinds, limit, mark: true })
   }
 }

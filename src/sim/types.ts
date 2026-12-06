@@ -405,7 +405,7 @@ export type World = {
   /** Disease (D1): counters, created at the first outbreak (never before, so a run with no outbreak hashes as before). Last key. */
   disease?: { infected: number; recovered: number }
   /** Culture (C1): counters, created in createWorld only when `tuning.culture.enabled` (absent with culture off). */
-  culture?: { taught: number }
+  culture?: { taught: number; refused?: number }
   /** Scenario script: entries not yet applied, sorted by tick (scenario.ts). Present only in a world made from a preset with a script, until the last entry is applied. Last key. */
   script?: ScriptEntry[]
   /** Disease resistance (R1): created lazily at the first outbreak with `tuning.resistance.enabled` (resistance.ts), never before, so a run with no outbreak hashes as before. Last key. */
@@ -935,6 +935,8 @@ export type Tuning = {
     teachKinds: NodeKind[]
     /** C2b: teach only places farther from the pupil than its own `traits.senseRadius` (plain distance); false is the C1 lesson. */
     beyondSense: boolean
+    /** C3: 0 is the C1 lesson. Above 0 a pupil's lesson is floor(perLesson x min(1, caution / heedFull)) entries and a lesson of 0 is refused (counted in `World.culture.refused`). Last key. */
+    heedFull: number
   }
   /** Events kept in `World.log` (births, deaths and player commands). */
   logCap: number
