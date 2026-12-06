@@ -15,6 +15,23 @@ describe('median', () => {
   })
 })
 
+describe('species column', () => {
+  const survey = { seed: 'a', final: 50, traits: null }
+
+  it('is absent with speciation off', () => {
+    expect(cautionRow({ ...survey, species: null })).not.toHaveProperty('spp')
+    expect(formatCautionBar([row('a', 0.45)])).not.toContain('spp')
+  })
+
+  it('prints the species alive at the end with speciation on, and never gates', () => {
+    expect(cautionRow({ ...survey, species: { count: 2, max: 3, bigShare: 60 } }).spp).toBe(2)
+    const text = formatCautionBar([{ ...row('a', 0.45), spp: 2 }])
+    expect(text).toContain('extinct  spp')
+    expect(text.split('\n')[1]).toMatch(/no    2$/)
+    expect(judgeCautionBar([{ ...row('a', 0.45), spp: 0 }]).pass).toBe(true)
+  })
+})
+
 describe('judgeCautionBar', () => {
   it('passes at exactly the bar and with one extinct seed', () => {
     const rows = [row('a', 0.41), row('b', 0.41), row('c', 0.41), row('d', null)]

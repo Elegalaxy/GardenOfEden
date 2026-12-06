@@ -11,6 +11,7 @@
 // A bigger map (`--size large|huge`) is judged against Standard instead (user-approved, GAME_DESIGN changelog of 2026-12-01): the same 40
 // seeds (a..t, u..z, A..N) run on the size and on Standard, with the same other flags; the size passes when its median caution is no more
 // than `CAUTION_RELATIVE_GAP` below Standard's and at most `CAUTION_RELATIVE_MAX_EXTINCT` of its seeds are extinct.
+// With speciation on, the tables add a `spp` column (species alive at the end of each seed); it is information only and never gates.
 // Pure functions only: no I/O, no sim imports beyond types.
 
 import type { SeedSurvey } from './survey.ts'
@@ -30,7 +31,7 @@ export const CAUTION_RELATIVE_GAP = 0.02
 export const CAUTION_RELATIVE_MAX_EXTINCT = 2
 export const CAUTION_RELATIVE_SEEDS = 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMN'.split('')
 
-export type CautionRow = { seed: string; final: number; caution: number | null }
+export type CautionRow = { seed: string; final: number; caution: number | null; spp?: number }
 
 export type CautionVerdict = {
   living: number
@@ -41,8 +42,10 @@ export type CautionVerdict = {
 }
 
 /** One survey row as a caution row: the mean caution rounded to two decimals as the survey prints it, or null when nobody is alive. */
-export function cautionRow(survey: Pick<SeedSurvey, 'seed' | 'final' | 'traits'>): CautionRow {
-  return { seed: survey.seed, final: survey.final, caution: survey.traits === null ? null : Number(survey.traits.caution.toFixed(2)) }
+export function cautionRow(survey: Pick<SeedSurvey, 'seed' | 'final' | 'traits'> & Partial<Pick<SeedSurvey, 'species'>>): CautionRow {
+  const row: CautionRow = { seed: survey.seed, final: survey.final, caution: survey.traits === null ? null : Number(survey.traits.caution.toFixed(2)) }
+  if (survey.species) row.spp = survey.species.count
+  return row
 }
 
 /** Median of a list (the mean of the two middle values for an even count), rounded to four decimals so 0.41 compares cleanly. */
@@ -74,9 +77,10 @@ export function judgeRelativeCautionBar(sizeRows: readonly CautionRow[], standar
 }
 
 function table(rows: readonly CautionRow[]): string[] {
-  const lines = ['     seed   final  caution  extinct']
+  const species = rows.some((row) => row.spp !== undefined)
+  const lines = [`     seed   final  caution  extinct${species ? '  spp' : ''}`]
   for (const row of rows) {
-    lines.push(`${row.seed.padStart(9)}${String(row.final).padStart(8)}${(row.caution === null ? '-' : row.caution.toFixed(2)).padStart(9)}${(row.caution === null ? 'yes' : 'no').padStart(9)}`)
+    lines.push(`${row.seed.padStart(9)}${String(row.final).padStart(8)}${(row.caution === null ? '-' : row.caution.toFixed(2)).padStart(9)}${(row.caution === null ? 'yes' : 'no').padStart(9)}${species ? String(row.spp ?? '-').padStart(5) : ''}`)
   }
   return lines
 }
