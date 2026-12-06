@@ -91,7 +91,7 @@ describe('what a feature changes', () => {
     const { tuning } = featureRules(IDS)
     expect(tuning.poison).toEqual({ enabled: true, toxicCount: 2, damagePerUnit: 3 })
     expect(tuning.terrain).toEqual({ ...rules.tuning.terrain, enabled: true, botSpeedMult: 0.7, predatorSpeedMult: 0.7, wanderOnly: true, fleeExempt: false })
-    expect(tuning.culture).toEqual({ ...rules.tuning.culture, enabled: true, perLesson: 3, teachEvery: 50, teachRadius: 3, teachKinds: ['water', 'shelter'], beyondSense: false })
+    expect(tuning.culture).toEqual({ ...rules.tuning.culture, enabled: true, perLesson: 3, teachEvery: 50, teachRadius: 3, teachKinds: ['water', 'shelter'], beyondSense: false, heedFull: 0.55 })
     expect(tuning.predator.sexes).toEqual({ enabled: true, mateRange: 145, loneAfter: 1500, killsPerCub: 2, crossover: true })
     expect(tuning.predator.localPrey).toEqual({ ...rules.tuning.predator.localPrey, enabled: true })
     expect(tuning.speciation).toEqual({ enabled: true, maxDistance: 0.12, minClusterSize: 5 })

@@ -83,7 +83,7 @@ describe('experimental rules', () => {
     expect(frame.run.features).toEqual(FEATURES_ON)
     // The blank world gets the rough belt, and a rough node counts as one of its nodes.
     expect(host.world.nodes.map((node) => node.kind)).toEqual(['rough', 'rough', 'rough', 'rough'])
-    expect(host.world.culture).toEqual({ taught: 0 })
+    expect(host.world.culture).toEqual({ taught: 0, refused: 0 })
     someRun(host)
     const save = exportSave(host)
     expect(save.features).toEqual(FEATURES_ON)

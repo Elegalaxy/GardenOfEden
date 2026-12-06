@@ -40,7 +40,7 @@ export const FEATURES: readonly FeatureInfo[] = [
     id: 'culture',
     label: 'Culture',
     summary: 'Elders teach young bots where water and shelter are.',
-    caveat: 'A seed died out in the 60,000-tick runs.',
+    caveat: 'Passes the 20,000 and 60,000-tick bars only because bold pupils learn less: a lesson shrinks with its own caution (full lesson from caution 0.55). Without that rule the caution bar fails (median 0.405).',
     pickable: true,
   },
   {
@@ -92,7 +92,7 @@ const TERRAIN_DISCS: NonNullable<Preset['terrain']> = [
   { x: 75, y: 55, radius: 8.75 },
 ]
 
-const CULTURE: Partial<Tuning['culture']> = { enabled: true, perLesson: 3, teachEvery: 50, teachRadius: 3, teachKinds: ['water', 'shelter'], beyondSense: false }
+const CULTURE: Partial<Tuning['culture']> = { enabled: true, perLesson: 3, teachEvery: 50, teachRadius: 3, teachKinds: ['water', 'shelter'], beyondSense: false, heedFull: 0.55 }
 
 const PREDATOR_SEXES: Partial<Tuning['predator']['sexes']> = { enabled: true, mateRange: 145, loneAfter: 1500, killsPerCub: 2, crossover: true }
 
